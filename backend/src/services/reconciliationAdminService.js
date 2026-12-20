@@ -3,8 +3,8 @@
  */
 const { safeSearchRegex } = require('../core/text');
 const { NotFoundError, ValidationError } = require('../core/errors');
+const { RECONCILIATION_STATUS } = require('../models/Reconciliation');
 const {
-  RECONCILIATION_STATUS,
   reconcilePayment,
   runBatchReconciliation,
 } = require('./reconciliationService');
