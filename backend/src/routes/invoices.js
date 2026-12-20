@@ -84,6 +84,21 @@ router.post('/garage/:serviceId/cancel', ...garageOnly, async (req, res) => {
   }
 });
 
+router.post('/garage/:serviceId/mark-paid', ...garageOnly, async (req, res) => {
+  try {
+    const result = await getInvoiceModule().commands.markPaid(req.user, req.params.serviceId);
+    return res.status(200).json({
+      success: true,
+      message: result.alreadyPaid
+        ? 'Bill is already marked as paid'
+        : 'Bill marked as paid and added to garage earnings',
+      ...result,
+    });
+  } catch (err) {
+    return sendError(res, err, 'Server error marking bill as paid');
+  }
+});
+
 router.get('/garage/payments/all', ...garageOnly, async (req, res) => {
   try {
     const { body, pagination } = await getInvoiceModule().revenue.listPayments(req.user, req.query);

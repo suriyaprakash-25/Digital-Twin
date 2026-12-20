@@ -16,6 +16,7 @@ const { MSG, ERROR_CODES, INVOICE_STATUS, SERVICE_PAYMENT_STATUS, LOCKED_PAYMENT
 const { calculateInvoiceTotals, toStoredTotals, toInvoiceDocTotals } = require('./invoiceTotals');
 const { toDraftUpdateView } = require('./invoicePresenters');
 const { getBetaConfig } = require('../../config/betaConfig');
+const { EARNINGS_STATUS } = require('../../models/Earnings');
 
 const isLocked = (service) => LOCKED_PAYMENT_STATUSES.includes(service.paymentStatus);
 const isCancelled = (service) => service.invoiceStatus === INVOICE_STATUS.CANCELLED;
@@ -113,7 +114,125 @@ function createInvoiceCommandService({ repos, hasOpenPayment, nextInvoiceNumber,
     return { alreadyCancelled: false };
   }
 
-  return { updateDraft, finalize, cancel };
+  async function markPaid(user, serviceId) {
+    const service = await loadOwnService(user, serviceId, MSG.FORBIDDEN_FINALIZE);
+    if (isCancelled(service)) throw new ValidationError('Cannot mark a cancelled bill as paid');
+    if (service.paymentStatus === SERVICE_PAYMENT_STATUS.PAID) {
+      return {
+        alreadyPaid: true,
+        invoiceNumber: service.invoiceNumber || null,
+        paymentStatus: SERVICE_PAYMENT_STATUS.PAID,
+        invoiceStatus: service.invoiceStatus || INVOICE_STATUS.FINALIZED,
+        paidAt: service.paidAt || null,
+        amount: Number(service.totalAmount !== undefined ? service.totalAmount : (service.totalCost || 0)),
+      };
+    }
+
+    const at = now();
+    const invoiceNumber = service.invoiceNumber || (nextInvoiceNumber ? await nextInvoiceNumber() : null);
+    const directPaymentId = service.paymentId || `DIRECT_${String(service._id)}`;
+    const rawAmount = Number(service.totalAmount !== undefined ? service.totalAmount : (service.totalCost || 0));
+    const amountPaise = Number.isFinite(Number(service.grandTotalPaise)) && Number(service.grandTotalPaise) > 0
+      ? Math.round(Number(service.grandTotalPaise))
+      : Math.max(0, Math.round((Number.isFinite(rawAmount) ? rawAmount : 0) * 100));
+    const amountRupees = amountPaise / 100;
+
+    const set = {
+      ...(invoiceNumber ? { invoiceNumber } : {}),
+      invoiceStatus: INVOICE_STATUS.FINALIZED,
+      paymentStatus: SERVICE_PAYMENT_STATUS.PAID,
+      paymentMethod: SERVICE_PAYMENT_STATUS.DIRECT_AT_GARAGE,
+      paymentId: directPaymentId,
+      paidAt: at,
+      updatedAt: at,
+    };
+
+    const updated = await repos.serviceRecords.markPaidDirect(service._id, set);
+    if (!updated) {
+      const fresh = await repos.serviceRecords.findActive(service._id);
+      if (fresh && fresh.paymentStatus === SERVICE_PAYMENT_STATUS.PAID) {
+        return {
+          alreadyPaid: true,
+          invoiceNumber: fresh.invoiceNumber || invoiceNumber,
+          paymentStatus: SERVICE_PAYMENT_STATUS.PAID,
+          invoiceStatus: fresh.invoiceStatus || INVOICE_STATUS.FINALIZED,
+          paidAt: fresh.paidAt || at,
+          amount: amountRupees,
+        };
+      }
+      throw changedConcurrently();
+    }
+
+    if (invoiceNumber) {
+      await repos.invoices.syncFromService(invoiceNumber, {
+        status: SERVICE_PAYMENT_STATUS.PAID,
+        paymentStatus: SERVICE_PAYMENT_STATUS.PAID,
+        invoiceStatus: INVOICE_STATUS.FINALIZED,
+        paymentMethod: SERVICE_PAYMENT_STATUS.DIRECT_AT_GARAGE,
+        paymentId: directPaymentId,
+        paidAt: at,
+      }, at);
+    }
+
+    if (repos.earnings && typeof repos.earnings.upsertDirectGarageEarning === 'function') {
+      const vehicle = service.vehicleId && repos.vehicles && typeof repos.vehicles.findActiveById === 'function'
+        ? await repos.vehicles.findActiveById(service.vehicleId).catch(() => null)
+        : null;
+      const garageId = String(service.garageId || user.id);
+      await repos.earnings.upsertDirectGarageEarning({
+        garageId,
+        userId: String(service.ownerId || ''),
+        vehicleId: String(service.vehicleId || ''),
+        serviceId: String(service._id),
+        invoiceId: String(service._id),
+        invoiceNumber: invoiceNumber || '—',
+        paymentId: directPaymentId,
+        razorpayPaymentId: '',
+        paymentMethod: SERVICE_PAYMENT_STATUS.DIRECT_AT_GARAGE,
+        serviceType: service.serviceType || 'Automotive Service',
+        vehicleNumber: (vehicle && (vehicle.vehicleNumber || vehicle.registrationNumber)) || service.vehicleNumber || 'N/A',
+        garageName: service.garageName || 'Authorized Service Center',
+        grossPaise: amountPaise,
+        grossAmount: amountRupees,
+        platformCommissionPaise: 0,
+        platformCommission: 0,
+        garageNetPaise: amountPaise,
+        garageNetAmount: amountRupees,
+        refundAmountPaise: 0,
+        refundAmount: 0,
+        netAfterRefundPaise: amountPaise,
+        netAfterRefund: amountRupees,
+        currency: 'INR',
+        commissionRate: 0,
+        commissionType: 'FREE_BETA',
+        commissionSnapshot: {
+          rate: 0,
+          type: 'FREE_BETA',
+          commissionPaise: 0,
+          commissionAmount: 0,
+          garageNetPaise: amountPaise,
+          garageNetAmount: amountRupees,
+          calculatedAt: at,
+        },
+        status: EARNINGS_STATUS.SETTLED,
+        settledAt: at,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+
+    return {
+      alreadyPaid: false,
+      invoiceNumber,
+      paymentStatus: SERVICE_PAYMENT_STATUS.PAID,
+      invoiceStatus: INVOICE_STATUS.FINALIZED,
+      paymentMethod: SERVICE_PAYMENT_STATUS.DIRECT_AT_GARAGE,
+      paidAt: at,
+      amount: amountRupees,
+    };
+  }
+
+  return { updateDraft, finalize, cancel, markPaid };
 }
 
 module.exports = { createInvoiceCommandService };

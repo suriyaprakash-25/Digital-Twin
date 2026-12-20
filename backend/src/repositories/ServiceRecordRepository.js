@@ -265,6 +265,15 @@ class ServiceRecordRepository extends BaseRepository {
     );
   }
 
+  /** Atomic transition of a non-cancelled, unpaid service bill to PAID (direct at garage). */
+  async markPaidDirect(serviceObjectId, set) {
+    const result = await this.collection.updateOne(
+      { _id: serviceObjectId, paymentStatus: { $ne: 'PAID' }, invoiceStatus: { $ne: 'CANCELLED' } },
+      { $set: set },
+    );
+    return result.matchedCount === 1;
+  }
+
   findActiveByObjectId(serviceObjectId) {
     return this.findOne({ _id: serviceObjectId, ...NOT_ARCHIVED });
   }

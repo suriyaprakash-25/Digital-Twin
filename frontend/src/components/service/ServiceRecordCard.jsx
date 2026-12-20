@@ -14,14 +14,11 @@ const PaymentStatusPill = ({ paymentStatus }) => {
             </span>
         );
     }
-    if (paymentStatus === 'DIRECT_AT_GARAGE') {
-        return (
-            <span className="flex items-center text-[10px] md:text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 md:px-2.5 md:py-1 rounded-md border border-teal-200">
-                Pay at Garage
-            </span>
-        );
-    }
-    return null;
+    return (
+        <span className="flex items-center text-[10px] md:text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 md:px-2.5 md:py-1 rounded-md border border-amber-200">
+            UNPAID
+        </span>
+    );
 };
 
 /** Garage-only overflow menu (currently: delete record). */

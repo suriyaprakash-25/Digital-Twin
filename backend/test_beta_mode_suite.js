@@ -176,6 +176,76 @@ async function runTests() {
     assert.strictEqual(writtenSet.invoiceStatus, 'FINALIZED');
   });
 
+  await check('invoiceCommandService markPaid marks bill PAID, syncs invoice, and records idempotent zero-commission garage earning', async () => {
+    const earningsByPaymentId = new Map();
+    const serviceDoc = {
+      _id: 'svc-paid-1',
+      createdBy: 'garage-user-1',
+      garageId: 'garage-doc-1',
+      ownerId: 'owner-1',
+      vehicleId: 'veh-1',
+      garageName: 'Car24x',
+      serviceType: 'Car oil service',
+      invoiceNumber: 'DP-INV-2026-000016',
+      invoiceStatus: 'DRAFT',
+      paymentStatus: 'DIRECT_AT_GARAGE',
+      totalAmount: 2360,
+      grandTotalPaise: 236000,
+    };
+    let syncedInvoice = null;
+    const repos = {
+      serviceRecords: {
+        findActive: async () => ({ ...serviceDoc }),
+        markPaidDirect: async (_id, set) => {
+          if (serviceDoc.paymentStatus === 'PAID') return false;
+          Object.assign(serviceDoc, set);
+          return true;
+        },
+      },
+      invoices: {
+        syncFromService: async (_num, fields) => { syncedInvoice = fields; },
+      },
+      vehicles: {
+        findActiveById: async () => ({ _id: 'veh-1', vehicleNumber: 'TN35AD3313' }),
+      },
+      earnings: {
+        upsertDirectGarageEarning: async (doc) => {
+          if (earningsByPaymentId.has(doc.paymentId)) return false;
+          earningsByPaymentId.set(doc.paymentId, doc);
+          return true;
+        },
+      },
+    };
+    const cmd = createInvoiceCommandService({
+      repos,
+      hasOpenPayment: async () => false,
+      nextInvoiceNumber: async () => 'DP-INV-2026-0099',
+    });
+
+    await assert.rejects(() => cmd.markPaid({ id: 'other-garage', role: 'GARAGE' }, 'svc-paid-1'));
+
+    const res = await cmd.markPaid({ id: 'garage-user-1', role: 'GARAGE' }, 'svc-paid-1');
+    assert.strictEqual(res.alreadyPaid, false);
+    assert.strictEqual(res.paymentStatus, 'PAID');
+    assert.strictEqual(res.invoiceStatus, 'FINALIZED');
+    assert.strictEqual(res.amount, 2360);
+    assert.strictEqual(serviceDoc.paymentStatus, 'PAID');
+    assert.strictEqual(syncedInvoice.paymentStatus, 'PAID');
+    assert.strictEqual(syncedInvoice.status, 'PAID');
+    assert.strictEqual(earningsByPaymentId.size, 1);
+
+    const earning = [...earningsByPaymentId.values()][0];
+    assert.strictEqual(earning.grossPaise, 236000);
+    assert.strictEqual(earning.garageNetPaise, 236000);
+    assert.strictEqual(earning.platformCommissionPaise, 0);
+    assert.strictEqual(earning.status, 'SETTLED');
+    assert.strictEqual(earning.vehicleNumber, 'TN35AD3313');
+
+    const replay = await cmd.markPaid({ id: 'garage-user-1', role: 'GARAGE' }, 'svc-paid-1');
+    assert.strictEqual(replay.alreadyPaid, true);
+    assert.strictEqual(earningsByPaymentId.size, 1);
+  });
+
   await check('customers cannot mark their own service odometer readings as garage-verified', async () => {
     let inserted = null;
     const svc = createServiceRecordService({

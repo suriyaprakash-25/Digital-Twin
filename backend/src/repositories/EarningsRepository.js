@@ -121,6 +121,16 @@ class EarningsRepository extends BaseRepository {
     );
   }
 
+  /** Idempotent write for direct-at-garage payments (keyed by unique paymentId). */
+  async upsertDirectGarageEarning(doc) {
+    const result = await this.collection.updateOne(
+      { paymentId: doc.paymentId },
+      { $setOnInsert: doc },
+      { upsert: true },
+    );
+    return Boolean(result && result.upsertedCount > 0);
+  }
+
   /** Withdrawable earnings of a garage, oldest first (FIFO payout order). */
   findAvailableForGarage(garageIds) {
     return this.find(

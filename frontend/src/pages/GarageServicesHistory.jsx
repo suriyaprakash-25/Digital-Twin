@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search, Filter, ArrowLeft, ArrowRight, FileText, CheckCircle2, Clock, Receipt, Edit3 } from 'lucide-react';
-import { apiGet, getErrorMessage } from '../utils/api';
+import { Search, Filter, ArrowLeft, ArrowRight, FileText, CheckCircle2, Clock, Receipt } from 'lucide-react';
+import { apiGet, apiPost, getErrorMessage } from '../utils/api';
+import { useToast } from '../context/toastContextCore';
 import ErrorState from '../components/common/ErrorState';
 import GarageServiceDetailModal from '../components/garage/GarageServiceDetailModal';
 import InvoiceModal from '../components/invoice/InvoiceModal';
 import ReceiptModal from '../components/invoice/ReceiptModal';
-import GarageBillingModal from '../components/garage/GarageBillingModal';
 
 const GarageServicesHistory = () => {
+  const { showToast } = useToast();
   const [services, setServices] = useState([]);
   const [stats, setStats] = useState({ totalRevenue: 0, totalServices: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [markingPaidId, setMarkingPaidId] = useState(null);
 
   // Pagination & Filtering
   const [page, setPage] = useState(1);
@@ -29,7 +31,6 @@ const GarageServicesHistory = () => {
   const [selectedService, setSelectedService] = useState(null);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(null);
   const [selectedReceiptId, setSelectedReceiptId] = useState(null);
-  const [billingService, setBillingService] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -67,6 +68,21 @@ const GarageServicesHistory = () => {
     Promise.resolve().then(() => { if (!cancelled) fetchServices(); });
     return () => { cancelled = true; };
   }, [fetchServices]);
+
+  const handleMarkPaid = useCallback(async (service) => {
+    if (!service || markingPaidId) return;
+    const serviceId = service.id || service._id;
+    setMarkingPaidId(serviceId);
+    try {
+      const data = await apiPost(`/garage/invoices/garage/${serviceId}/mark-paid`, {});
+      showToast(data?.message || 'Bill marked as Paid and added to garage earnings.', 'success');
+      await fetchServices();
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to mark bill as paid.'), 'error');
+    } finally {
+      setMarkingPaidId(null);
+    }
+  }, [markingPaidId, fetchServices, showToast]);
 
 
   return (
@@ -177,7 +193,7 @@ const GarageServicesHistory = () => {
                 ) : (
                   services.map(service => {
                     const isPaid = service.paymentStatus === 'PAID';
-                    const isFinalized = service.invoiceStatus === 'FINALIZED';
+                    const isMarkingThis = markingPaidId === service.id;
 
                     return (
                       <tr key={service.id} className="hover:bg-slate-50 transition-colors">
@@ -227,14 +243,10 @@ const GarageServicesHistory = () => {
                               <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                               PAID
                             </span>
-                          ) : isFinalized ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200">
-                              <Clock className="h-3 w-3 text-teal-600" />
-                              PAY AT GARAGE
-                            </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200">
-                              DRAFT
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200">
+                              <Clock className="h-3 w-3 text-amber-600" />
+                              UNPAID
                             </span>
                           )}
                         </td>
@@ -262,12 +274,14 @@ const GarageServicesHistory = () => {
 
                             {!isPaid && (
                               <button 
-                                onClick={() => setBillingService(service)}
-                                className="text-xs font-semibold text-amber-700 hover:text-white border border-amber-200 hover:bg-amber-600 px-2 py-1.5 rounded-md transition-all flex items-center gap-1"
-                                title="Edit or Finalize Billing Items"
+                                type="button"
+                                onClick={() => handleMarkPaid(service)}
+                                disabled={isMarkingThis}
+                                className="text-xs font-semibold text-emerald-700 hover:text-white border border-emerald-200 hover:bg-emerald-600 px-2.5 py-1.5 rounded-md transition-all flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
+                                title="Mark bill as Paid and add to garage earnings"
                               >
-                                <Edit3 className="h-3 w-3" />
-                                {isFinalized ? 'Edit' : 'Finalize'}
+                                <CheckCircle2 className="h-3 w-3" />
+                                {isMarkingThis ? 'Saving...' : 'Paid'}
                               </button>
                             )}
 
@@ -303,11 +317,25 @@ const GarageServicesHistory = () => {
                 {search ? 'No services matched your search.' : 'No services logged yet.'}
               </div>
             ) : (
-              services.map(service => (
+              services.map(service => {
+                const isPaid = service.paymentStatus === 'PAID';
+                const isMarkingThis = markingPaidId === service.id;
+                return (
                 <div key={service.id} className="p-4 space-y-3 hover:bg-slate-50/80 transition-colors">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-400">{new Date(service.serviceDate).toLocaleDateString()}</span>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-100">{service.serviceCategory}</span>
+                    <div className="flex items-center gap-1.5">
+                      {isPaid ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" /> PAID
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                          <Clock className="h-3 w-3 text-amber-600" /> UNPAID
+                        </span>
+                      )}
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-100">{service.serviceCategory}</span>
+                    </div>
                   </div>
 
                   <div className="flex items-start justify-between gap-2">
@@ -326,18 +354,32 @@ const GarageServicesHistory = () => {
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                    <div className="text-slate-500 truncate max-w-[180px]">
+                    <div className="text-slate-500 truncate max-w-[140px]">
                       Customer: <span className="font-bold text-slate-700">{service.customer?.name || 'Owner'}</span>
                     </div>
-                    <button 
-                      onClick={() => setSelectedService(service)}
-                      className="font-bold text-teal-600 hover:underline text-xs"
-                    >
-                      View Details &rarr;
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {!isPaid && (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkPaid(service)}
+                          disabled={isMarkingThis}
+                          className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md text-xs disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-3 w-3" />
+                          {isMarkingThis ? 'Saving...' : 'Paid'}
+                        </button>
+                      )}
+                      <button 
+                        onClick={() => setSelectedService(service)}
+                        className="font-bold text-teal-600 hover:underline text-xs"
+                      >
+                        View Details &rarr;
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
           
@@ -393,16 +435,6 @@ const GarageServicesHistory = () => {
           isOpen={Boolean(selectedReceiptId)}
           onClose={() => setSelectedReceiptId(null)}
           serviceId={selectedReceiptId}
-        />
-      )}
-
-      {/* Garage Bill Editing / Finalize Modal */}
-      {billingService && (
-        <GarageBillingModal
-          isOpen={Boolean(billingService)}
-          onClose={() => setBillingService(null)}
-          service={billingService}
-          onInvoiceUpdated={fetchServices}
         />
       )}
     </>
