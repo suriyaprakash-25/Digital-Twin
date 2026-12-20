@@ -7,6 +7,7 @@ const { createAdminUserService } = require('./adminUserService');
 const { createAdminGarageService, GARAGE_MODERATION_ACTIONS } = require('./adminGarageService');
 const { createAdminDashboardService } = require('./adminDashboardService');
 const { createAdminFinanceService } = require('./adminFinanceService');
+const { createResaleWaitlistService } = require('../../models/ResaleWaitlist');
 
 /**
  * @param {ReturnType<import('../../repositories').createRepositories>} repos
@@ -19,6 +20,7 @@ function createAdminServices(repos, options = {}) {
     garages: createAdminGarageService(repos, options),
     dashboard: createAdminDashboardService(repos),
     finance: createAdminFinanceService(repos, options),
+    waitlist: createResaleWaitlistService({ repos, now: options.now }),
   };
 }
 

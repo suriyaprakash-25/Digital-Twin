@@ -23,6 +23,21 @@ class InvoiceRepository extends BaseRepository {
     if (!invoiceNumber) return Promise.resolve(null);
     return this.updateOne({ invoiceNumber }, { $set: { ...fields, updatedAt: now } });
   }
+
+  listTaxTransactionsPage(query, { skip, limit }) {
+    return Promise.all([
+      this.collection.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+      this.collection.countDocuments(query),
+    ]).then(([items, total]) => ({ items, total }));
+  }
+
+  listTaxTransactionsForExport(query) {
+    return this.collection.find(query).sort({ createdAt: -1 }).toArray();
+  }
+
+  countByCustomerId(customerId) {
+    return this.count({ customerId: String(customerId) });
+  }
 }
 
 module.exports = { InvoiceRepository };

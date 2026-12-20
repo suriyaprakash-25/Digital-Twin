@@ -118,6 +118,7 @@ const limiters = {
   dispute: createLimiter({ name: 'dispute', max: RATE_LIMITS.DISPUTE_MAX, keyByUser: true, message: 'Dispute submission limit reached. Please wait before submitting additional disputes.' }),
   settlement: createLimiter({ name: 'settlement', max: RATE_LIMITS.SETTLEMENT_MAX, keyByUser: true, message: 'Settlement request limit exceeded. Please wait before requesting another withdrawal.' }),
   financialMutation: createLimiter({ name: 'financial-mutation', max: RATE_LIMITS.FINANCIAL_MUTATION_MAX, keyByUser: true, message: 'Financial operations rate limit reached. Please wait a few moments before retrying.' }),
+  resaleWaitlist: createLimiter({ name: 'resale-waitlist', max: RATE_LIMITS.RESALE_WAITLIST_MAX, keyByUser: true, message: 'Too many waitlist requests. Please try again later.' }),
 };
 
 module.exports = { MongoRateLimitStore, createLimiter, limiters, ensureRateLimitIndexes };

@@ -75,6 +75,55 @@ class VehicleRepository extends BaseRepository {
   saveQrCode(vehicleObjectId, { qrCodeUrl, qrCodeTarget }) {
     return this.collection.updateOne({ _id: vehicleObjectId }, { $set: { qrCodeUrl, qrCodeTarget } });
   }
+
+  /** Active vehicle belonging to `ownerId` (returns null for malformed ids). */
+  findActiveForOwner(vehicleId, ownerId) {
+    const _id = toObjectId(vehicleId);
+    if (!_id) return Promise.resolve(null);
+    return this.findOne({ _id, ownerId: { $in: idValues(ownerId) }, isArchived: { $ne: true } });
+  }
+
+  /** All active vehicles belonging to `ownerId`. */
+  findAllActiveByOwner(ownerId) {
+    return this.find({ ownerId: { $in: idValues(ownerId) }, isArchived: { $ne: true } });
+  }
+
+  /** Active or existing vehicle by registration number. */
+  findByNumber(vehicleNumber, { activeOnly = false } = {}) {
+    const filter = { vehicleNumber };
+    if (activeOnly) filter.isArchived = { $ne: true };
+    return this.findOne(filter);
+  }
+
+  create(doc) {
+    return this.insertOne(doc);
+  }
+
+  updateFieldsByObjectId(vehicleObjectId, updateData) {
+    return this.updateOne({ _id: vehicleObjectId }, { $set: updateData });
+  }
+
+  flagTamper(vehicleObjectId) {
+    return this.updateOne({ _id: vehicleObjectId }, { $set: { hasTamperFlags: true } });
+  }
+
+  archiveForOwner(vehicleId, ownerId) {
+    const _id = toObjectId(vehicleId);
+    if (!_id) return Promise.resolve(null);
+    return this.findOne({ _id, ownerId: { $in: idValues(ownerId) } });
+  }
+
+  archiveByObjectId(vehicleObjectId) {
+    return this.updateOne({ _id: vehicleObjectId }, { $set: { isArchived: true } });
+  }
+
+  listPagedActive(filter, page) {
+    return this.findPage(filter, page, { sort: { createdAt: -1 } });
+  }
+
+  updateInsuranceSummary(vehicleObjectId, ownerId, fields) {
+    return this.updateOne({ _id: vehicleObjectId, ownerId: { $in: idValues(ownerId) } }, { $set: fields });
+  }
 }
 
 module.exports = { VehicleRepository };

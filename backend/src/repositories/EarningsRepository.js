@@ -91,6 +91,36 @@ class EarningsRepository extends BaseRepository {
     return this.find({ _id: { $in: objectIds } });
   }
 
+  listCreatedInRange(filter) {
+    return this.find(filter, { sort: { createdAt: -1 } });
+  }
+
+  async listReportTransactionsPage(filter, { skip, limit }) {
+    const [items, total] = await Promise.all([
+      this.collection.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
+      this.collection.countDocuments(filter),
+    ]);
+    return { items, total };
+  }
+
+  unlockForRejectedSettlement(earningsIds, now = new Date()) {
+    const objectIds = (earningsIds || []).map(toObjectId).filter(Boolean);
+    if (!objectIds.length) return Promise.resolve(null);
+    return this.collection.updateMany(
+      { _id: { $in: objectIds } },
+      { $set: { status: 'AVAILABLE', settlementId: null, settlementObjectId: null, updatedAt: now } },
+    );
+  }
+
+  markSettledByIds(earningsIds, now = new Date()) {
+    const objectIds = (earningsIds || []).map(toObjectId).filter(Boolean);
+    if (!objectIds.length) return Promise.resolve(null);
+    return this.collection.updateMany(
+      { _id: { $in: objectIds } },
+      { $set: { status: 'SETTLED', settledAt: now, updatedAt: now } },
+    );
+  }
+
   /** Withdrawable earnings of a garage, oldest first (FIFO payout order). */
   findAvailableForGarage(garageIds) {
     return this.find(

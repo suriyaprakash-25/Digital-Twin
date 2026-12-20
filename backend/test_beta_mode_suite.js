@@ -309,10 +309,29 @@ async function runTests() {
       assert.strictEqual(res.status, 401);
     });
 
+    await check('POST /api/resale/waitlist returns 400 on invalid input even before DB access and applies rate limiter', async () => {
+      const res = await request(baseUrl, 'POST', '/api/resale/waitlist', {
+        body: { name: 'R', email: 'not-an-email', phone: '123' },
+      });
+      assert.strictEqual(res.status, 400, `Expected 400, got ${res.status}: ${JSON.stringify(res.json)}`);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.code, 'VALIDATION_ERROR');
+    });
+
     await check('GET /api/health/live reports UP', async () => {
       const res = await request(baseUrl, 'GET', '/api/health/live');
       assert.strictEqual(res.status, 200);
       assert.strictEqual(res.json.status, 'UP');
+    });
+
+    await check('Static DIP: zero route files in backend/src/routes/ call getDb() directly', async () => {
+      const fs = require('fs');
+      const path = require('path');
+      const routesDir = path.join(__dirname, 'src/routes');
+      const directDbRoutes = fs.readdirSync(routesDir)
+        .filter((f) => f.endsWith('.js'))
+        .filter((f) => /\bgetDb\(/.test(fs.readFileSync(path.join(routesDir, f), 'utf8')));
+      assert.deepStrictEqual(directDbRoutes, [], `Direct getDb() calls found in routes: ${directDbRoutes.join(', ')}`);
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));

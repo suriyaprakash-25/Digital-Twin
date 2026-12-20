@@ -1,14 +1,14 @@
 # DrivePortz Architecture
 
-This document walks the platform through the standard 12-step high-level design process and records the decisions taken in the evaluation-driven refactor of November 2026. File paths are relative to the repo root.
+This document walks the platform through the standard 12-step high-level design process and records the decisions taken in the evaluation-driven refactor of November 2026 and the Free Beta (`No Payments`) transformation. File paths are relative to the repo root.
 
 ## 1. Requirements
 
-**Functional.** Three roles, normalised to `USER`, `GARAGE` and `ADMIN` (`backend/src/middleware/auth.js`):
+**Functional (Free Beta — No Online Payments).** Centralised by `backend/src/config/betaConfig.js` (`BETA_MODE=true`, `PAYMENTS_ENABLED=false`). Three roles, normalised to `USER`, `GARAGE` and `ADMIN` (`backend/src/middleware/auth.js`):
 
-- **Vehicle owners** manage vehicles, service history, resale, insurance and ownership transfer. They book garages, pay online through Cashfree, and raise refund disputes.
-- **Garages** manage their profile, service catalogue and availability. They accept and complete bookings, issue GST invoices, and track earnings, settlements and tax.
-- **Admins** handle reconciliation, disputes, risk cases, treasury, settlement approval (maker-checker, with dual approval for high-value payouts) and pilot operations.
+- **Vehicle owners (`USER`)** manage vehicles, QR vehicle passports, service history, Vehicle IQ scores, free insurance/PUC reminders, free resale readiness reports, Premium Report waitlist signups, and ownership transfers. They book garages for free and pay garages directly at the physical garage (`DIRECT_AT_GARAGE`).
+- **Garages (`GARAGE`)** manage their profile, service catalogue and availability, accept/complete bookings without commission or online payment collection, issue direct-at-garage service bills (`invoiceNumber`, parts + labour + total cost), and verify customer-submitted odometer readings (appending immutable `verificationHistory` entries).
+- **Admins (`ADMIN`)** manage users, garages, Premium Report waitlist entries (`GET /api/admin/resale-waitlist`), pilot operations, and read-only historical financial inspection (historical payments, settlements, reconciliation, risk cases, audit logs). Payment/settlement/refund/dispute/webhook mutations remain locked with `403` during Free Beta.
 
 **Non-functional targets for the pilot**
 
@@ -43,43 +43,43 @@ Browser SPA (React/Vite, Vercel CDN)
    ▼
 Load balancer (Render) ──► N × Node/Express API instances (stateless)
                               │
-           ┌──────────────────┼────────────────────┬──────────────────┐
-           ▼                  ▼                    ▼                  ▼
+   ┌──────────────────┼────────────────────┬──────────────────┐
+   ▼                  ▼                    ▼                  ▼
    MongoDB replica set    Job worker           Cache provider     External services
-   (data, idempotency,    (same process,       (in-memory LRU,    Cashfree (payments),
-    rate limits, jobs)     durable queue)       Redis-ready)      Groq (AI), Cloudinary,
-                                                                  SMTP, FCM
+   (data, idempotency,    (same process,       (in-memory LRU,    Cashfree (dormant/locked
+    rate limits, jobs)     durable queue)       Redis-ready)       in Beta), Groq (AI),
+                                                                  Cloudinary, SMTP, FCM
 ```
 
 Backend layers (`backend/src`):
 
 | Layer | Responsibility | Examples |
 |---|---|---|
-| `routes/` | HTTP adapters: parse, authorise, delegate, format | `routes/payments.js` |
-| `services/` | Domain logic | `services/payments/*`, `services/authService.js` |
+| `routes/` | Thin HTTP adapters: parse, authorise, delegate, format (0 direct `getDb()` calls) | `routes/resale.js`, `routes/payments.js` |
+| `services/` | Domain logic, state machines, and Free Beta flow guards | `services/resaleService.js`, `services/payments/*` |
+| `repositories/` | MongoDB data access behind `createRepositories()` | `VehicleRepository.js`, `ResaleWaitlistRepository.js`, `FinancialGovernanceRepository.js` |
+| `config/` | Environment validation and Free Beta flags/guards | `betaConfig.js`, `envValidator.js` |
 | `security/` | Cross-cutting policy | `vehicleAccess.js`, `httpHardening.js`, `paymentAuthorization.js` |
 | `infrastructure/` | Technical capabilities behind interfaces | cache, job queue, event bus, resilient HTTP, rate limiting |
 | `core/` | Shared primitives | constants, typed errors, pagination, transactions, text |
-| `models/` | Collection schemas and index definitions | `CoreIndexes.js`, `Payment.js` |
+| `models/` | Collection schemas, index definitions, and waitlist domain model | `CoreIndexes.js`, `ResaleWaitlist.js`, `Payment.js` |
 
-## 4. Data flow: online payment (the critical path)
+## 4. Data flow: Free Beta service flow vs. dormant payment architecture
 
-1. `POST /api/payments/create-order` passes through the rate limiter and the idempotency reservation, then reaches `paymentOrderService`.
-   - It resolves the invoice and authorises the payer.
-   - It takes the amount from the database, never from the client.
-   - It creates the gateway order through the `PaymentGateway` interface and inserts a new payment attempt.
-2. The browser completes Cashfree checkout.
-3. Two independent paths then confirm the payment:
-   - `POST /api/payments/verify` re-verifies the order with Cashfree on the server.
-   - The Cashfree webhook arrives with an HMAC signature, a fresh timestamp and a deduplicated event id.
-4. Both paths call `paymentCaptureService.capturePayment`:
-   - A **compare-and-swap** moves the payment to `CAPTURED`. Exactly one caller wins.
-   - The gateway-confirmed amount is compared with the invoice's **current** total, which yields `PAID` or `PARTIALLY_PAID`.
-   - The service and invoice updates run inside a transaction on replica sets.
-   - The earnings write is idempotent because of a unique index on `paymentId`.
-5. A `payment.captured` event is published on the event bus. A subscriber enqueues durable notification jobs, and the job worker delivers push and in-app notifications with retries.
+**Active Free Beta Flow (No Online Payments)**
 
-Refunds follow the same pattern. The amount is first reserved atomically (`pendingRefundAmount`), then the owning gateway is called polymorphically, then the ledger is committed. Settlement payouts are claimed with an `APPROVED → PROCESSING` state-machine compare-and-swap before the payout provider is called.
+1. **Free Garage Booking:** Customer submits booking request (`POST /api/bookings`); garage accepts/updates status via `bookingStateMachine` (`bookings` collection) with no checkout session, commission, or online payment status coupling.
+2. **Service Completion & Direct Billing:** `serviceCompletionService` records parts/labour costs, generates `invoiceNumber`, stores service photos, updates `invoices` with `paymentMode: 'DIRECT_AT_GARAGE'`, and does not create `payments` or auto-mark invoices `PAID` / `UNPAID`.
+3. **Garage Odometer Verification:** Verified garage confirms odometer reading (`POST /api/garage/verify/:service_id`), recording `submittedOdometerKm`, `verifiedOdometerKm`, `verificationStatus`, `verifiedGarageId`, `verifiedAt`, and an immutable `verificationHistory` entry while preventing cross-garage overwrite or customer self-verification.
+4. **Vehicle IQ Score & Resale Waitlist:** `vehicleHealthService` computes trust scores from verified/recent/regular records and insurance status alongside a non-diagnosis disclaimer; `POST /api/resale/waitlist` validates/normalises payloads before touching the DB (returning `400` deterministically on invalid input), rate-limits submissions (`limiters.resaleWaitlist`), and deduplicates on `(email, vehicleId)` in `resale_waitlist`.
+
+**Dormant Payment & Settlement Architecture (Disabled during Free Beta)**
+
+All online payment (`POST /api/payments/create-order`, `verify`, `/:id/refund`, `cashfree-webhook`), settlement (`POST /api/garage/settlements/request`, admin `approve`/`second-approve`/`reject`/`hold`/`process`/`retry`), payout profile (`PUT /api/garage/payout-profile`), dispute creation (`POST /api/disputes`), and manual reconciliation (`POST /api/admin/reconciliation/run`) endpoints are fail-closed on the backend via `requirePaymentsEnabled` / `requireSettlementsEnabled` middleware and service assertions (`assertPaymentsEnabled` / `assertSettlementsEnabled`), returning `403` (`PAYMENTS_DISABLED_IN_BETA` or `SETTLEMENTS_DISABLED_IN_BETA`) without mutating state or calling Cashfree. When monetisation is enabled (`BETA_MODE=false`, `PAYMENTS_ENABLED=true`):
+
+1. `POST /api/payments/create-order` passes through rate limiting and idempotency reservation to `paymentOrderService`, computes totals server-side, creates a gateway order via `PaymentGateway`, and stores a payment attempt.
+2. `POST /api/payments/verify` and the HMAC-signed `cashfree-webhook` both invoke `paymentCaptureService.capturePayment` with atomic compare-and-swap transitions (`CAPTURED`), transactional service/invoice updates, unique-indexed `paymentId` earnings writes, and durable `payment.captured` notifications.
+3. Refunds reserve `pendingRefundAmount` atomically before gateway dispatch, and settlements claim `APPROVED → PROCESSING` via `settlementStateMachine` compare-and-swap.
 
 ## 5. Database
 
@@ -90,7 +90,8 @@ Refunds follow the same pattern. The amount is first reserved atomically (`pendi
 
 **Indexes**
 
-- Financial collections: `models/Payment.js`, `Earnings.js`, and the others.
+- Financial collections: `models/Payment.js`, `Earnings.js`, and historical ledgers are preserved read-only during Free Beta (zero destructive collection drops).
+- Waitlist collection: `resale_waitlist` enforces unique `(email, vehicleId)`, `(userId, createdAt)`, and `(createdAt)` indexes via `ResaleWaitlist.ensureResaleWaitlistIndexes`.
 - Core collections were previously unindexed; `models/CoreIndexes.js` now covers them:
   - unique `users.email`;
   - `garages.ownerUserId`;
@@ -170,7 +171,8 @@ Other settings:
   - A 1 MB default body limit (12 MB only on AI and media routes).
   - Uploads must pass a type allowlist and a **magic-byte check**, with the file extension derived from the validated type.
 - **Transport and headers:** a strict CORS allowlist, nosniff, `frame-ancestors 'none'`, CSP, HSTS in production, and `/uploads` served with `sandbox`.
-- **Abuse protection:** distributed rate limits on authentication, payments, refunds, disputes, settlements, AI, feedback and payment verification.
+- **Abuse protection:** distributed rate limits on authentication, payments, refunds, disputes, settlements, AI, feedback, payment verification, and `resale-waitlist` (`limiters.resaleWaitlist`).
+- **Beta payment enforcement:** backend-enforced `403` locks on all payment, webhook, refund, settlement, payout-profile, dispute, and reconciliation mutations (`config/betaConfig.js`), never relying on frontend hiding alone.
 - **Supply chain:** `scripts/supply-chain-guard.mjs` runs before `npm ci` in every CI job. It fails on the injected-loader signatures found in October 2026, on whitespace-padded overlong lines, and on npm scripts that execute unreviewed files.
 
 ## 11. Bottlenecks
@@ -206,6 +208,11 @@ Other settings:
 - Vehicle service history (`GET /api/services/:vehicle_id`) now enforces cursor and header-based pagination using the standard `X-Total-Count`, `X-Page`, `X-Limit`, and `X-Total-Pages` response headers.
 - `RedisCacheProvider` implements the `CacheProvider` interface in `infrastructure/cache/cache.js`, enabling distributed multi-instance cache invalidation and graceful fallback.
 
+**Fixed in the fifth pass (Free Beta Transformation & Full Route DIP Migration)**
+
+- All 39 route modules in `backend/src/routes/*.js` now delegate to injected domain services and repositories (`ResaleWaitlistRepository`, `FinancialGovernanceRepository`, `VehicleRepository`, etc.), eliminating all direct `getDb()` calls from HTTP adapters (`0 / 39` routes call `getDb()`).
+- Free Beta enforcement (`BETA_MODE=true`, `PAYMENTS_ENABLED=false`) disables online collection/settlements backend-first while preserving historical `GET` ledgers, introducing `POST /api/resale/waitlist` pre-DB validation + rate limiting, hardening garage odometer verification history, and cleaning payment UI/SDK paths from the SPA.
+
 **Known and next**
 
 1. The `vendor-three` chunk (688 kB) loads only with the landing-page hero.
@@ -222,3 +229,4 @@ Other settings:
 | Headers-based pagination | Backward-compatible response bodies | Clients must read `X-Total-Count` to page |
 | Garage vehicle visibility limited to business relationships | Closes a PII leak | Walk-in customers need an exact-plate lookup and owner confirmation before records are verified |
 | Settlement mutations require idempotency keys | Exactly-once payouts | Clients must generate keys; old clients get a 400 |
+| Lock payments/settlements in `betaConfig` while preserving ledgers | Zero accidental collections during Free Beta; zero loss of historical financial data | Requires toggling `BETA_MODE=false` + `PAYMENTS_ENABLED=true` and Cashfree keys when exiting beta |

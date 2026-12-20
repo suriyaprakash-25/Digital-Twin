@@ -13,6 +13,8 @@ const { createGarageProfileService } = require('./garageProfileService');
 const { createGarageCatalogService } = require('./garageCatalogService');
 const { createGarageReviewService } = require('./garageReviewService');
 const { createGaragePublicService } = require('./garagePublicService');
+const { createGarageVerificationService } = require('./garageVerificationService');
+const { createGarageAvailabilityService } = require('./garageAvailabilityService');
 
 /**
  * @param {{ repos: ReturnType<import('../../repositories').createRepositories>, cache?: object,
@@ -24,6 +26,8 @@ function createGarageServices({ repos, cache = getCache(), storage = persistentF
     catalog: createGarageCatalogService({ repos, now }),
     reviews: createGarageReviewService({ repos, now }),
     publicProfile: createGaragePublicService({ repos, cache, availability }),
+    verification: createGarageVerificationService({ repos, storage, now }),
+    availability: createGarageAvailabilityService({ repos, availability, now }),
   };
 }
 

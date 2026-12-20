@@ -264,6 +264,61 @@ class ServiceRecordRepository extends BaseRepository {
       { $unset: { invoiceFinalizeToken: '', invoiceFinalizeLockUntil: '' } },
     );
   }
+
+  findActiveByObjectId(serviceObjectId) {
+    return this.findOne({ _id: serviceObjectId, ...NOT_ARCHIVED });
+  }
+
+  recordGarageVerification(serviceObjectId, updateData, historyEntry) {
+    return this.collection.updateOne(
+      { _id: serviceObjectId },
+      { $set: updateData, $push: { verificationHistory: historyEntry } },
+    );
+  }
+
+  findPendingForGarage({ garageId, garageObjectId, garageOwnerUserId, garageNameRegex }) {
+    return this.find(
+      {
+        verifiedService: { $ne: true },
+        ...NOT_ARCHIVED,
+        $or: [
+          { garageId },
+          { garageId: garageObjectId },
+          { garageOwnerUserId: String(garageOwnerUserId) },
+          { garageName: garageNameRegex },
+        ],
+      },
+      { sort: { serviceDate: -1 } },
+    );
+  }
+
+  archiveByVehicleId(vehicleId) {
+    return this.collection.updateMany({ vehicleId: String(vehicleId) }, { $set: { isArchived: true } });
+  }
+
+  async distinctVehicleIdsForGarage(garageIds, extraFilter = {}) {
+    const ids = await this.collection.distinct('vehicleId', {
+      ...extraFilter,
+      $or: [{ createdBy: { $in: garageIds } }, { garageId: { $in: garageIds } }],
+    });
+    return ids.filter(Boolean).map(String);
+  }
+
+  hasForGarageAndVehicle(garageIds, vehicleId, extraFilter = {}) {
+    return this.collection.findOne(
+      {
+        vehicleId: String(vehicleId),
+        ...extraFilter,
+        $or: [{ createdBy: { $in: garageIds } }, { garageId: { $in: garageIds } }],
+      },
+      { projection: { _id: 1 } },
+    );
+  }
+
+  findByVehicleIds(vehicleIds) {
+    if (!Array.isArray(vehicleIds) || vehicleIds.length === 0) return Promise.resolve([]);
+    return this.find({ vehicleId: { $in: vehicleIds.map(String) }, ...NOT_ARCHIVED });
+  }
 }
 
 module.exports = { ServiceRecordRepository };

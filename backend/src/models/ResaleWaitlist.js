@@ -2,8 +2,7 @@ const { getDb } = require('../db');
 const { ValidationError } = require('../core/errors');
 const { asString, safeSearchRegex } = require('../core/text');
 const { parsePagination } = require('../core/pagination');
-
-const WAITLIST_COLLECTION = 'resale_waitlist';
+const { ResaleWaitlistRepository, WAITLIST_COLLECTION } = require('../repositories/ResaleWaitlistRepository');
 const WAITLIST_SUCCESS_MESSAGE = "You're on the list! We'll notify you when the Premium Vehicle Report launches.";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_CONTACT_METHODS = new Set(['EMAIL', 'PHONE', 'WHATSAPP']);
@@ -88,15 +87,21 @@ function toWaitlistPublicView(doc) {
   };
 }
 
-function createResaleWaitlistService({ db, now = () => new Date() } = {}) {
-  const resolveDb = () => db || getDb();
+function createResaleWaitlistService({ waitlistRepo, repos, getRepos, db, now = () => new Date() } = {}) {
+  const resolveRepo = () => {
+    if (waitlistRepo) return waitlistRepo;
+    if (repos && repos.resaleWaitlist) return repos.resaleWaitlist;
+    if (getRepos) return getRepos().resaleWaitlist;
+    return new ResaleWaitlistRepository(db || getDb());
+  };
 
   async function joinWaitlist({ user = null, input = {} } = {}) {
+    // Always validate input before acquiring a DB/repository handle so invalid payloads fail 400 cleanly.
     const clean = validateWaitlistInput(input);
-    const collection = resolveDb().collection(WAITLIST_COLLECTION);
+    const repo = resolveRepo();
     const userId = user && user.id ? String(user.id) : null;
 
-    const existing = await collection.findOne({ email: clean.email, vehicleId: clean.vehicleId });
+    const existing = await repo.findByEmailAndVehicle(clean.email, clean.vehicleId);
     if (existing) {
       return {
         success: true,
@@ -115,7 +120,7 @@ function createResaleWaitlistService({ db, now = () => new Date() } = {}) {
     };
 
     try {
-      const result = await collection.insertOne(doc);
+      const result = await repo.insertEntry(doc);
       return {
         success: true,
         alreadyJoined: false,
@@ -124,7 +129,7 @@ function createResaleWaitlistService({ db, now = () => new Date() } = {}) {
       };
     } catch (err) {
       if (err && err.code === 11000) {
-        const dupe = await collection.findOne({ email: clean.email, vehicleId: clean.vehicleId });
+        const dupe = await repo.findByEmailAndVehicle(clean.email, clean.vehicleId);
         return {
           success: true,
           alreadyJoined: true,
@@ -138,27 +143,18 @@ function createResaleWaitlistService({ db, now = () => new Date() } = {}) {
 
   async function listForUser(user) {
     if (!user || !user.id) return [];
-    const collection = resolveDb().collection(WAITLIST_COLLECTION);
-    const rows = await collection
-      .find({ userId: String(user.id) })
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .toArray();
+    const rows = await resolveRepo().listByUserId(user.id, 50);
     return rows.map(toWaitlistPublicView);
   }
 
   async function listForAdmin(query = {}) {
-    const collection = resolveDb().collection(WAITLIST_COLLECTION);
     const page = parsePagination(query, { defaultLimit: 25, maxLimit: 100 });
     const filter = {};
     const regex = safeSearchRegex(asString(query.search));
     if (regex) {
       filter.$or = [{ name: regex }, { email: regex }, { phone: regex }, { vehicleId: regex }];
     }
-    const [rows, total] = await Promise.all([
-      collection.find(filter).sort({ createdAt: -1 }).skip(page.skip).limit(page.limit).toArray(),
-      collection.countDocuments(filter),
-    ]);
+    const { items: rows, total } = await resolveRepo().listPage(filter, { skip: page.skip, limit: page.limit });
     return {
       entries: rows.map(toWaitlistPublicView),
       total,

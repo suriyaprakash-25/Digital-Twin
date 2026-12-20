@@ -78,6 +78,43 @@ class UserRepository extends BaseRepository {
     const [items, total] = await Promise.all([this.aggregate(pipeline), this.count(filter)]);
     return { items, total, page, limit };
   }
+
+  findByEmailExactOrLower(email) {
+    const typed = String(email || '').trim();
+    if (!typed) return Promise.resolve(null);
+    const lower = typed.toLowerCase();
+    return this.findOne({ email: lower }).then((hit) => (
+      hit || (typed !== lower ? this.findOne({ email: typed }) : null)
+    ));
+  }
+
+  findByEmailConflict(email, excludeUserObjectId) {
+    return this.findOne({ email: String(email).trim().toLowerCase(), _id: { $ne: excludeUserObjectId } });
+  }
+
+  findByIdRaw(userObjectId) {
+    return this.findOne({ _id: userObjectId });
+  }
+
+  findSessionUser(userObjectId) {
+    return this.findOne({ _id: userObjectId }, { projection: { password: 0, otp: 0, otpHash: 0 } });
+  }
+
+  createUser(doc) {
+    return this.insertOne(doc);
+  }
+
+  updateFieldsById(userObjectId, setFields, extraOps = {}) {
+    return this.collection.updateOne({ _id: userObjectId }, { $set: setFields, ...extraOps });
+  }
+
+  incrementOtpAttempt(userObjectId) {
+    return this.collection.updateOne({ _id: userObjectId }, { $inc: { otpAttempts: 1 } });
+  }
+
+  bumpTokenVersion(userObjectId) {
+    return this.collection.updateOne({ _id: userObjectId }, { $inc: { tokenVersion: 1 } });
+  }
 }
 
 module.exports = { UserRepository, SAFE_USER_PROJECTION, SENSITIVE_USER_FIELDS };

@@ -93,6 +93,20 @@ class PaymentRepository extends BaseRepository {
     }
     return this.findOne({ $or: clauses }, { sort: { paidAt: -1, createdAt: -1 } });
   }
+
+  findByAnyGatewayOrId(paymentId) {
+    return this.findOne({
+      $or: [{ _id: paymentId }, { paymentId }, { razorpayPaymentId: paymentId }],
+    });
+  }
+
+  listCustomerSummaryDocs(userId, projection) {
+    return this.find({ userId: String(userId) }, { projection, sort: { createdAt: -1 } });
+  }
+
+  listUserHistoryPage(query, page) {
+    return this.findPage(query, page, { sort: { createdAt: -1 } });
+  }
 }
 
 /** Integer paise of a rupee field (legacy rows may hold strings/null). */

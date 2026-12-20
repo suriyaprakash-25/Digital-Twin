@@ -172,6 +172,43 @@ class SettlementRepository extends BaseRepository {
   releaseRequestLock(key, token) {
     return this.requestLocks.deleteOne({ _id: key, token });
   }
+
+  getOperationsSummaryKpis(statusEnum) {
+    const { equals } = require('../core/aggregation');
+    const amount = { $ifNull: ['$approvedAmount', '$requestedAmount'] };
+    const SETTLED_STATES = [statusEnum.SETTLED, 'COMPLETED'];
+    const FAILED_STATES = [statusEnum.FAILED, statusEnum.FAILED_PERMANENTLY];
+    const CLOSED_STATES = ['SETTLED', 'COMPLETED', 'REJECTED', 'CANCELLED'];
+    const awaitingSecondApproval = {
+      $and: [
+        { $eq: ['$isHighValue', true] },
+        { $lt: [{ $ifNull: ['$approvalCount', 0] }, { $ifNull: ['$requiredApprovalCount', 2] }] },
+        { $not: [inList('$status', CLOSED_STATES)] },
+      ],
+    };
+    return aggregateKpis(this.collection, {
+      pendingAmount: sumWhere(equals('$status', statusEnum.REQUESTED), amount),
+      pendingCount: countWhere(equals('$status', statusEnum.REQUESTED)),
+      underReviewAmount: sumWhere(equals('$status', statusEnum.UNDER_REVIEW), amount),
+      underReviewCount: countWhere(equals('$status', statusEnum.UNDER_REVIEW)),
+      processingAmount: sumWhere(equals('$status', statusEnum.PROCESSING), amount),
+      processingCount: countWhere(equals('$status', statusEnum.PROCESSING)),
+      settledAmount: sumWhere(inList('$status', SETTLED_STATES), amount),
+      settledCount: countWhere(inList('$status', SETTLED_STATES)),
+      failedCount: countWhere(inList('$status', FAILED_STATES)),
+      retryQueueCount: countWhere(equals('$status', statusEnum.RETRY_PENDING)),
+      highValuePendingAmount: sumWhere(awaitingSecondApproval, amount),
+      highValuePendingCount: countWhere(awaitingSecondApproval),
+    });
+  }
+
+  findOperationsPending(statuses) {
+    return this.find({ status: { $in: statuses } }, { sort: { createdAt: -1 } });
+  }
+
+  findOperationsHighValue(statuses) {
+    return this.find({ isHighValue: true, status: { $in: statuses } }, { sort: { createdAt: -1 } });
+  }
 }
 
 module.exports = { SettlementRepository, SETTLEMENT_STATUS_GROUPS };
