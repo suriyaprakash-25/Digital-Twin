@@ -93,19 +93,13 @@ const NotificationBell = () => {
         // Navigation intelligence based on notification type
         const type = notif.data?.type || '';
 
-        if (type.startsWith('REFUND') || type.startsWith('PAYMENT')) {
-            if (role === ROLES.GARAGE) {
-                navigate('/garage/payments');
-            } else {
-                navigate('/payment-history');
-            }
-        } else if (type === 'INVOICE_CREATED' || type === 'INVOICE_FINALIZED') {
+        if (type === 'INVOICE_CREATED' || type === 'INVOICE_FINALIZED' || type.startsWith('SERVICE') || type.startsWith('REFUND') || type.startsWith('PAYMENT')) {
             if (notif.data?.vehicleId) {
                 navigate(`/service-history/${notif.data.vehicleId}`);
             } else if (role === ROLES.GARAGE) {
                 navigate('/garage-services-history');
             } else {
-                navigate('/payment-history');
+                navigate('/user-dashboard');
             }
         } else if (notif.data?.bookingId) {
             if (role === ROLES.GARAGE) {

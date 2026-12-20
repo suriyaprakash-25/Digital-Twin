@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { getDb } = require('../db');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
+const { requirePaymentsEnabled } = require('../config/betaConfig');
 const { verifyCashfreeWebhook } = require('../services/cashfreeService');
 const { PAYMENT_STATUS } = require('../models/Payment');
 const { idempotencyMiddleware } = require('../middleware/idempotency');
@@ -105,18 +106,18 @@ function withoutSupersededAttempts(payments) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/payments/create-order
+// POST /api/payments/create-order (disabled during Free Beta)
 // ---------------------------------------------------------------------------
-router.post('/create-order', requireAuth, paymentCreationLimiter, idempotencyMiddleware, asyncHandler(async (req, res) => {
+router.post('/create-order', requirePaymentsEnabled(), requireAuth, paymentCreationLimiter, idempotencyMiddleware, asyncHandler(async (req, res) => {
   const { invoiceId, serviceId } = req.body || {};
   const body = await createCheckoutOrder({ db: getDb(), user: req.user, targetId: serviceId || invoiceId, invoiceId, req });
   res.status(200).json(body);
 }));
 
 // ---------------------------------------------------------------------------
-// POST /api/payments/verify — re-verifies with the gateway server-side, then captures.
+// POST /api/payments/verify (disabled during Free Beta)
 // ---------------------------------------------------------------------------
-router.post('/verify', limiters.paymentVerify, optionalAuth, asyncHandler(async (req, res) => {
+router.post('/verify', requirePaymentsEnabled(), limiters.paymentVerify, optionalAuth, asyncHandler(async (req, res) => {
   const { cfOrderId, orderId } = req.body || {};
   const resolvedOrderId = typeof (cfOrderId || orderId) === 'string' ? (cfOrderId || orderId) : null;
   if (!resolvedOrderId) throw new ValidationError('Payment verification failed: cfOrderId is required');
@@ -164,9 +165,9 @@ router.post('/verify', limiters.paymentVerify, optionalAuth, asyncHandler(async 
 }));
 
 // ---------------------------------------------------------------------------
-// POST /api/payments/:paymentId/refund
+// POST /api/payments/:paymentId/refund (disabled during Free Beta)
 // ---------------------------------------------------------------------------
-router.post('/:paymentId/refund', requireAuth, refundLimiter, idempotencyMiddleware, asyncHandler(async (req, res) => {
+router.post('/:paymentId/refund', requirePaymentsEnabled('Online refunds are unavailable during DrivePortz Free Beta.'), requireAuth, refundLimiter, idempotencyMiddleware, asyncHandler(async (req, res) => {
   const { amount, reason = 'Customer requested refund' } = req.body || {};
   const db = getDb();
   const payment = await findPaymentByAnyId(db.collection('payments'), req.params.paymentId);
@@ -294,7 +295,7 @@ const webhookHandlers = {
   },
 };
 
-router.post('/cashfree-webhook', asyncHandler(async (req, res) => {
+router.post('/cashfree-webhook', requirePaymentsEnabled('Payment webhooks are disabled during DrivePortz Free Beta.'), asyncHandler(async (req, res) => {
   const signature = req.headers['x-webhook-signature'];
   const timestamp = req.headers['x-webhook-timestamp'];
   if (!signature || !timestamp) return res.status(400).json({ error: 'Missing Cashfree webhook headers' });

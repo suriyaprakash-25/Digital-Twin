@@ -11,6 +11,7 @@ const { settlementLimiter } = require('../middleware/financialRateLimit');
 const { AppError } = require('../core/errors');
 const { setPaginationHeaders } = require('../core/pagination');
 const { getEarningsModule } = require('../services/earnings');
+const { requireSettlementsEnabled } = require('../config/betaConfig');
 
 const router = express.Router();
 const garageOnly = [requireAuth, requireRole('GARAGE')];
@@ -71,8 +72,8 @@ router.get('/settlements', ...garageOnly, async (req, res) => {
   }
 });
 
-/** Creates a REQUESTED settlement. 409 while another request for the same garage is in flight. */
-router.post('/settlements/request', ...garageOnly, settlementLimiter, idempotencyMiddleware, async (req, res) => {
+/** Creates a REQUESTED settlement. Disabled during Free Beta. */
+router.post('/settlements/request', requireSettlementsEnabled(), ...garageOnly, settlementLimiter, idempotencyMiddleware, async (req, res) => {
   try {
     const { settlement, message } = await getEarningsModule().settlements.requestSettlement({ user: req.user, body: req.body || {}, req });
     return res.status(201).json({ success: true, message, settlement });
@@ -98,7 +99,7 @@ router.get('/payout-profile', ...garageOnly, async (req, res) => {
   }
 });
 
-router.put('/payout-profile', ...garageOnly, async (req, res) => {
+router.put('/payout-profile', requireSettlementsEnabled(), ...garageOnly, async (req, res) => {
   try {
     const profile = await getEarningsModule().payoutProfile.saveProfile(req.user, req.body || {});
     return res.status(200).json({ success: true, message: 'Payout profile updated successfully', profile });

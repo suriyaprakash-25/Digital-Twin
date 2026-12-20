@@ -3,8 +3,10 @@ const { ObjectId } = require('mongodb');
 const { DateTime } = require('luxon');
 
 const { getDb } = require('../db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { calculateVehicleHealth } = require('./health');
+const { AppError } = require('../core/errors');
+const { createResaleWaitlistService } = require('../models/ResaleWaitlist');
 
 const router = express.Router();
 
@@ -144,6 +146,32 @@ function calculateResaleReport(vehicle, services) {
     ageYears
   };
 }
+
+router.post('/waitlist', optionalAuth, async (req, res) => {
+  try {
+    const waitlistService = createResaleWaitlistService({ db: getDb() });
+    const result = await waitlistService.joinWaitlist({
+      user: req.user || null,
+      input: req.body || {},
+    });
+    return res.status(result.alreadyJoined ? 200 : 201).json(result);
+  } catch (err) {
+    if (err instanceof AppError && err.expose) {
+      return res.status(err.status).json({ success: false, code: err.code, msg: err.message, message: err.message });
+    }
+    return res.status(500).json({ success: false, msg: 'Error joining waitlist', message: 'Error joining waitlist' });
+  }
+});
+
+router.get('/waitlist/mine', requireAuth, async (req, res) => {
+  try {
+    const waitlistService = createResaleWaitlistService({ db: getDb() });
+    const entries = await waitlistService.listForUser(req.user);
+    return res.status(200).json({ success: true, entries });
+  } catch {
+    return res.status(500).json({ success: false, msg: 'Error loading waitlist entries', message: 'Error loading waitlist entries' });
+  }
+});
 
 router.get('/:vehicle_id', requireAuth, async (req, res) => {
   const vehicleId = req.params.vehicle_id;

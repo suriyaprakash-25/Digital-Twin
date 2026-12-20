@@ -8,6 +8,7 @@ import { API_ROOT_URL, apiGet } from '../utils/api';
 import { getPhotoUrl } from '../utils/imageUrl';
 import { useAsync } from '../hooks/useAsync';
 import MediaManager from '../components/MediaManager';
+import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
 
 const Passport = () => {
   const { vehicleId } = useParams();
@@ -85,6 +86,7 @@ const Passport = () => {
       <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-teal-50 rounded-full blur-[100px] opacity-60 pointer-events-none transform -translate-x-1/3 translate-y-1/3 z-0" />
 
       <header className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-slate-200 z-30 shadow-sm">
+        <BetaBanner />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-center">
           <Link to="/" className="flex items-center justify-center z-10">
             <img src="/logo-removebg-preview.png" alt="Logo" style={{ height: '48px' }} />
@@ -337,10 +339,46 @@ const Passport = () => {
                 <span className={`px-4 py-1.5 border rounded-full text-xs font-bold inline-block shadow-sm ${conditionColor}`}>
                   {conditionText} Condition
                 </span>
-                <p className="text-xs text-slate-400 font-medium mt-3 leading-relaxed">
-                  Evaluated using live odometer metrics, service consistency index, and maintenance timelines.
+                <p className="text-xs text-slate-500 font-medium mt-3 leading-relaxed">
+                  {data.vehicleIQ?.disclaimer ||
+                    'Vehicle IQ Score reflects service history and documentation trust indicators only — it is not a mechanical diagnosis or independent vehicle inspection.'}
                 </p>
               </div>
+
+              {(data.vehicleIQ?.trustIndicators?.length > 0 || data.vehicleIQ?.missingInfo?.length > 0) && (
+                <div className="mt-5 pt-4 border-t border-slate-100 text-left space-y-3">
+                  {data.vehicleIQ?.trustIndicators?.length > 0 && (
+                    <div>
+                      <div className="text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-1.5">
+                        Trust Indicators ({data.vehicleIQ.verifiedServiceCount || 0} verified)
+                      </div>
+                      <ul className="space-y-1 text-xs text-slate-700">
+                        {data.vehicleIQ.trustIndicators.map((item) => (
+                          <li key={item} className="flex items-center gap-1.5">
+                            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {data.vehicleIQ?.missingInfo?.length > 0 && (
+                    <div>
+                      <div className="text-[10px] font-black uppercase tracking-wider text-amber-700 mb-1.5">
+                        Missing Information
+                      </div>
+                      <ul className="space-y-1 text-xs text-slate-600">
+                        {data.vehicleIQ.missingInfo.map((item) => (
+                          <li key={item} className="flex items-center gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* Section 2: Current Owner Card */}
@@ -448,6 +486,10 @@ const Passport = () => {
           </div>
 
         </div>
+
+        <footer className="mt-10 pt-5 border-t border-slate-200 flex justify-center">
+          <BetaFooterNote />
+        </footer>
       </div>
     </div>
   );

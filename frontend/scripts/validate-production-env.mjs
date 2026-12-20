@@ -60,8 +60,8 @@ if (firebaseConfiguredCount === 0) {
   warnings.push('Firebase web push is not configured for this deployment.');
 }
 
-if (process.env.VITE_RAZORPAY_KEY_ID) {
-  warnings.push('VITE_RAZORPAY_KEY_ID is no longer used. Razorpay Checkout key IDs are supplied by the authenticated backend order response.');
+if (process.env.VITE_RAZORPAY_KEY_ID || process.env.VITE_CASHFREE_APP_ID) {
+  warnings.push('Payment gateway frontend variables are unused during DrivePortz Free Beta (no online payments).');
 }
 
 if (failures.length) {

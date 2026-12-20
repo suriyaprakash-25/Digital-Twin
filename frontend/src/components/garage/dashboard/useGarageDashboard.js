@@ -2,14 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch, getErrorMessage } from '../../../utils/api';
 import { useToast } from '../../../context/toastContextCore';
 
-const EMPTY_REVENUE = { totalRevenue: 0, paidInvoices: 0, pendingPayments: 0, todayRevenue: 0 };
-
 export const isActiveBooking = (b) => b.status === 'ACCEPTED' || b.status === 'IN_PROGRESS';
 
 /**
- * Data + actions for the garage dashboard. Profile and bookings are required (a
- * failure surfaces as `error` with a retry); services, notifications and revenue
- * are optional panels that fall back to empty values.
+ * Data + actions for the garage dashboard during Free Beta.
+ * Operational bookings, catalog services, and notifications are fetched without online payment/revenue feeds.
  */
 export function useGarageDashboard() {
   const { showToast } = useToast();
@@ -17,7 +14,6 @@ export function useGarageDashboard() {
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [revenueSummary, setRevenueSummary] = useState(EMPTY_REVENUE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [pendingBookingId, setPendingBookingId] = useState(null);
@@ -25,12 +21,11 @@ export function useGarageDashboard() {
   const [sendingInfoRequest, setSendingInfoRequest] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [pRes, sRes, bRes, nRes, rRes] = await Promise.allSettled([
+    const [pRes, sRes, bRes, nRes] = await Promise.allSettled([
       apiGet('/garages/me'),
       apiGet('/garages/me/services'),
       apiGet('/bookings/garage'),
       apiGet('/notifications', { limit: 20 }),
-      apiGet('/garage/invoices/garage/revenue/summary'),
     ]);
     const value = (r, fallback) => (r.status === 'fulfilled' ? r.value : fallback);
 
@@ -48,8 +43,6 @@ export function useGarageDashboard() {
     setServices(Array.isArray(s) ? s : []);
     const n = value(nRes, []);
     setNotifications(Array.isArray(n) ? n : []);
-    const r = value(rRes, null);
-    if (r?.success && r?.summary) setRevenueSummary(r.summary);
     setLoading(false);
   }, []);
 
@@ -64,7 +57,6 @@ export function useGarageDashboard() {
     return loadAll();
   }, [loadAll]);
 
-  /** Per-booking in-flight guard: a second click while pending is ignored. */
   const updateBookingStatus = useCallback(async (bookingId, status) => {
     if (pendingBookingId) return;
     setPendingBookingId(bookingId);
@@ -110,7 +102,7 @@ export function useGarageDashboard() {
   }, [showToast]);
 
   return {
-    profile, services, bookings, notifications, revenueSummary,
+    profile, services, bookings, notifications,
     loading, error, retry,
     pendingBookingId, updateBookingStatus,
     sendingInfoRequest, requestInfo,

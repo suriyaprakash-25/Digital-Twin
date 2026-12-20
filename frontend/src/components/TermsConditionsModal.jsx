@@ -133,38 +133,16 @@ const TermsConditionsModal = ({ isOpen, onClose }) => {
           </section>
 
           <section>
-            <h3 className="text-lg font-bold text-slate-900 mb-3">6. Pricing and Payments</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-3">6. Service Pricing & Free Beta Payments</h3>
             <p className="text-slate-600 leading-relaxed mb-3">
-              Service prices displayed on the Platform may include applicable taxes and fees unless stated otherwise.
-            </p>
-            <p className="text-slate-600 leading-relaxed mb-3">
-              Payments must be made using the payment methods approved by DrivePortz.
-            </p>
-            <p className="text-slate-600 leading-relaxed mb-3">DrivePortz reserves the right to:</p>
-            <ul className="list-disc pl-5 space-y-2 text-slate-600">
-              <li>Modify prices without prior notice.</li>
-              <li>Correct pricing errors.</li>
-              <li>Cancel bookings affected by obvious pricing mistakes.</li>
-            </ul>
-            <p className="text-slate-600 leading-relaxed mt-3">
-              If payment cannot be processed successfully, DrivePortz may suspend or cancel the related booking.
+              Service estimates displayed on the Platform are provided by independent garages. During DrivePortz Free Beta, all platform features are free and DrivePortz does not collect online payments or platform commissions. Customers pay garages directly at their physical locations.
             </p>
           </section>
 
           <section>
-            <h3 className="text-lg font-bold text-slate-900 mb-3">7. Cancellations and Refunds</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-3">7. Booking Cancellations</h3>
             <p className="text-slate-600 leading-relaxed mb-3">
-              Cancellation and refund policies vary depending on the service booked.
-            </p>
-            <p className="text-slate-600 leading-relaxed mb-3">Refund eligibility may depend on factors including:</p>
-            <ul className="list-disc pl-5 space-y-2 text-slate-600">
-              <li>Cancellation timing.</li>
-              <li>Service provider policies.</li>
-              <li>Whether the service has already commenced.</li>
-              <li>Promotional discounts or special offers used during booking.</li>
-            </ul>
-            <p className="text-slate-600 leading-relaxed mt-3">
-              Approved refunds will be processed through the original payment method within the timeframe determined by the payment provider.
+              Booking cancellation policies depend on the service provider. Because no online payments are collected by DrivePortz during Free Beta, any direct payment adjustments are handled directly with the garage.
             </p>
           </section>
 

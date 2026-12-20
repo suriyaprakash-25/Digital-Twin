@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, PlusCircle, Car, Wrench, LogOut, PieChart, Store, Building2, UserCircle2, X, Stethoscope, ClipboardList, HelpCircle, Headphones, Star, CreditCard, Percent, Receipt, AlertTriangle, FileSpreadsheet, Landmark, Scale } from 'lucide-react';
-import { FEATURES } from '../config/features';
+import { LayoutDashboard, PlusCircle, Car, Wrench, LogOut, PieChart, Store, Building2, UserCircle2, X, Stethoscope, ClipboardList, HelpCircle, Headphones, Star, ShieldCheck, CalendarClock } from 'lucide-react';
+import { BETA_MESSAGES, FEATURES } from '../config/features';
 import { useAuth } from '../context/authContextCore';
 
 
@@ -18,8 +18,6 @@ const Sidebar = ({ onLogout, isOpen, onClose }) => {
         ...(FEATURES.AI_DOCTOR ? [{ name: 'AI Doctor', href: '/vehicle-doctor', icon: Stethoscope }] : []),
         { name: 'Add Vehicle', href: '/add-vehicle', icon: PlusCircle },
         { name: 'My Vehicles', href: '/my-vehicles', icon: Car },
-        { name: 'Payment Center', href: '/payments', icon: CreditCard },
-        { name: 'My Disputes', href: '/my-disputes', icon: AlertTriangle },
         { name: 'Analytics', href: '/analytics', icon: PieChart },
     ];
 
@@ -35,7 +33,9 @@ const Sidebar = ({ onLogout, isOpen, onClose }) => {
             items: [
                 { name: 'Your Services', href: '/garage-services', icon: Wrench },
                 { name: 'Add Service', href: '/add-service', icon: PlusCircle },
-                { name: 'Service History', href: '/garage-services-history', icon: ClipboardList }
+                { name: 'Service History', href: '/garage-services-history', icon: ClipboardList },
+                { name: 'Verify Odometer', href: '/garage-portal', icon: ShieldCheck },
+                { name: 'Availability', href: '/garage-availability', icon: CalendarClock }
             ]
         },
         {
@@ -45,20 +45,9 @@ const Sidebar = ({ onLogout, isOpen, onClose }) => {
             ]
         },
         {
-            label: 'FINANCE',
-            items: [
-                { name: 'Financial Center', href: '/garage/financial-center', icon: Landmark },
-                { name: 'Payments & Invoices', href: '/garage/payments', icon: CreditCard },
-                { name: 'Earnings', href: '/garage/earnings', icon: Percent },
-                { name: 'Settlement History', href: '/garage/settlements', icon: Receipt },
-                { name: 'Tax & GST', href: '/garage/tax', icon: Scale }
-            ]
-        },
-        {
             label: 'INSIGHTS',
             items: [
-                { name: 'Analytics', href: '/analytics', icon: PieChart },
-                { name: 'Reports & Statements', href: '/garage/reports', icon: FileSpreadsheet }
+                { name: 'Analytics', href: '/analytics', icon: PieChart }
             ]
         },
         {
@@ -192,6 +181,9 @@ const Sidebar = ({ onLogout, isOpen, onClose }) => {
 
                 {/* Secondary items (Help, Support, Version) */}
                 <div className="p-4 border-t border-slate-100 bg-slate-50/30 space-y-1">
+                    <div className="px-3 py-1.5 mb-2 rounded-lg bg-teal-50 border border-teal-100 text-[11px] font-bold text-teal-700 text-center">
+                        {BETA_MESSAGES.footer}
+                    </div>
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">Support & Info</div>
                     <Link
                         to="/partner-support"

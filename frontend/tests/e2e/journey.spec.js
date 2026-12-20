@@ -1,7 +1,7 @@
-// Cross-role journey through the real UI against the real backend and a throwaway MongoDB:
+// Cross-role Free Beta journey through the real UI against the real backend and a throwaway MongoDB:
 // owner adds a vehicle and books the seeded garage -> garage accepts, starts and completes the job
-// (invoice generated) -> owner pays it (fake Cashfree SDK + backend MockGateway) -> session survives
-// a reload -> sign-out locks the protected pages again.
+// (service summary/bill generated without online payment) -> owner verifies Free Beta restrictions,
+// views service summary & resale waitlist -> session survives reload -> sign-out locks protected pages.
 //
 // Serial: every step depends on the previous one, so a failure skips the rest.
 import { test, expect } from '@playwright/test';
@@ -10,9 +10,8 @@ import { apiGetFromPage, loginViaUi, logoutViaUi, newRoleContext, openFromSideba
 
 test.describe.configure({ mode: 'serial' });
 
-// Unique per worker start, so a CI retry (new worker) never collides with the previous attempt.
 const VEHICLE_NUMBER = `TN09E2E${Date.now().toString().slice(-6)}`;
-const EXPECTED_GRAND_TOTAL = '1,180.00'; // seeded service price 1000 as labour + 18% GST
+const EXPECTED_GRAND_TOTAL = '1,180.00';
 
 const isApi = (method, path) => (r) => r.request().method() === method && r.url().split('?')[0] === `${API_URL}/api${path}`;
 const isApiPrefix = (method, prefix) => (r) => r.request().method() === method && r.url().startsWith(`${API_URL}/api${prefix}`);
@@ -22,7 +21,6 @@ async function expectOk(response, label) {
   return response;
 }
 
-/** The garage dashboard booking card for our vehicle that offers `buttonName`. */
 function bookingCard(page, buttonName) {
   return page
     .locator('div')
@@ -31,12 +29,13 @@ function bookingCard(page, buttonName) {
     .last();
 }
 
-test.describe('cross-role booking, invoice and payment journey', () => {
+test.describe('cross-role Free Beta booking, service summary, and waitlist journey', () => {
   let ownerContext;
   let garageContext;
   let owner;
   let garage;
   let invoiceNumber;
+  let vehicleId;
 
   test.beforeAll(async ({ browser }) => {
     ownerContext = await newRoleContext(browser);
@@ -52,6 +51,7 @@ test.describe('cross-role booking, invoice and payment journey', () => {
 
   test('1. owner signs in and adds a vehicle', async () => {
     await loginViaUi(owner, ACCOUNTS.owner);
+    await expect(owner.getByText('DrivePortz is now in Free Beta! Explore all features at no cost.')).toBeVisible();
     await openFromSidebar(owner, 'Add Vehicle', '/add-vehicle');
     await expect(owner.getByRole('heading', { name: 'Register Vehicle' })).toBeVisible();
 
@@ -67,11 +67,14 @@ test.describe('cross-role booking, invoice and payment journey', () => {
       owner.getByRole('button', { name: /Register Complete Profiling/ }).click(),
     ]);
     await expectOk(response, 'add vehicle');
+    const created = await response.json();
+    vehicleId = created.vehicleId || created.id || created._id;
     await expect(owner.getByRole('heading', { name: 'Vehicle Added Successfully' })).toBeVisible();
   });
 
-  test('2. owner requests a booking for the seeded garage service', async () => {
+  test('2. owner requests a free booking for the seeded garage service', async () => {
     await openFromSidebar(owner, 'Garages', '/marketplace');
+    await expect(owner.getByText('Booking is completely free during DrivePortz Beta. Pay the garage directly for services at the garage.')).toBeVisible();
     const vehicleSelect = owner.getByLabel('Vehicle', { exact: true });
     await expect(vehicleSelect.locator('option', { hasText: VEHICLE_NUMBER })).toHaveCount(1);
     await vehicleSelect.selectOption({ label: VEHICLE_NUMBER });
@@ -87,8 +90,9 @@ test.describe('cross-role booking, invoice and payment journey', () => {
     await expect(owner.getByText(`Booking requested for ${SEEDED_GARAGE.serviceTitle}!`, { exact: false })).toBeVisible();
   });
 
-  test('3. garage accepts, starts and completes the booking, generating an invoice', async () => {
+  test('3. garage accepts, starts and completes the booking without online payment collection', async () => {
     await loginViaUi(garage, ACCOUNTS.garage);
+    await expect(garage.getByText('DrivePortz Beta: No platform commission or online payment collection. Customers pay you directly at your garage.')).toBeVisible();
     await expect(garage.getByRole('heading', { name: 'Booking Requests' })).toBeVisible();
 
     const [accepted] = await Promise.all([
@@ -109,11 +113,11 @@ test.describe('cross-role booking, invoice and payment journey', () => {
     await expect(garage).toHaveURL(/\/garage\/add-service\?.*completionMode=true/);
     await expect(garage.getByRole('heading', { name: 'Complete Service' })).toBeVisible();
     await expect(garage.getByText('Completion Mode', { exact: true })).toBeVisible();
-    await expect(garage.getByText(VEHICLE_NUMBER).first()).toBeVisible(); // booking prefill: vehicle locked to the job
+    await expect(garage.getByText(VEHICLE_NUMBER).first()).toBeVisible();
 
     await garage.getByLabel(/^Current Odometer/).fill('15500');
     const labourRate = garage.getByLabel('Labour item 1 rate per hour in rupees');
-    await expect(labourRate).toHaveValue(String(SEEDED_GARAGE.servicePrice)); // prefilled from the booked service
+    await expect(labourRate).toHaveValue(String(SEEDED_GARAGE.servicePrice));
 
     await garage.getByRole('button', { name: /Complete Service & Generate Invoice/ }).click();
     const confirm = garage.getByRole('dialog', { name: 'Confirm Invoice Generation' });
@@ -127,57 +131,53 @@ test.describe('cross-role booking, invoice and payment journey', () => {
     await expectOk(completed, 'complete service');
     const body = await completed.json();
     expect(body.success).toBe(true);
+    expect(body.paymentStatus).toBe('DIRECT_AT_GARAGE');
+    expect(body.onlinePaymentsEnabled).toBe(false);
     invoiceNumber = body.invoiceNumber;
-    expect(invoiceNumber, 'completion response carries the invoice number').toBeTruthy();
+    expect(invoiceNumber).toBeTruthy();
 
     await expect(garage.getByRole('heading', { name: 'Service Completed Successfully' })).toBeVisible();
     await expect(garage.getByText(invoiceNumber, { exact: true }).first()).toBeVisible();
-    await expect(garage.getByText(EXPECTED_GRAND_TOTAL).first()).toBeVisible();
+    await expect(garage.getByText('Pay Directly at Garage')).toBeVisible();
   });
 
-  test('4. owner pays the invoice in the Payment Center and it is CAPTURED', async () => {
-    await openFromSidebar(owner, 'Payment Center', '/payments');
-    await expect(owner.getByRole('heading', { name: 'Payment Center' })).toBeVisible();
+  test('4. owner sees service summary without Pay Now, payment APIs fail closed, and waitlist works', async () => {
+    await owner.goto(`/service-history/${vehicleId}`);
+    await expect(owner.getByText(invoiceNumber)).toBeVisible();
+    await expect(owner.getByRole('button', { name: /Pay/i })).toHaveCount(0);
+    await expect(owner.getByText('Online payments are unavailable during the free beta. Please pay the garage directly.')).toBeVisible();
 
-    const invoiceRows = owner.getByRole('row').filter({ hasText: invoiceNumber });
-    await expect(invoiceRows).toHaveCount(1);
-    await expect(invoiceRows).toContainText('Pending');
-    await expect(invoiceRows).toContainText(VEHICLE_NUMBER);
+    // Backend enforces payment lock even if called directly.
+    const blocked = await owner.evaluate(async (apiUrl) => {
+      const res = await fetch(`${apiUrl}/api/payments/create-order`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'DrivePortz' },
+        body: JSON.stringify({ serviceId: 'test' }),
+      });
+      return { status: res.status, body: await res.json() };
+    }, API_URL);
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.code).toBe('PAYMENTS_DISABLED_IN_BETA');
 
-    const created = owner.waitForResponse(isApi('POST', '/payments/create-order'));
-    const verified = owner.waitForResponse(isApi('POST', '/payments/verify'));
-    await invoiceRows.getByRole('button', { name: 'Pay Now' }).click();
+    // Legacy /payments route redirects cleanly to dashboard.
+    await owner.goto('/payments');
+    await expect(owner).toHaveURL(/\/user-dashboard$/);
 
-    const order = await (await expectOk(await created, 'create-order')).json();
-    expect(order.gateway).toBe('mock');
-    expect(order.amount).toBe(1180);
-    const verify = await (await expectOk(await verified, 'verify')).json();
-    expect(verify.success).toBe(true);
-
-    // The app handed the backend's payment session to the (fake) Cashfree modal.
-    const sdkCalls = await owner.evaluate(() => window.__e2eCashfreeCalls || []);
-    expect(sdkCalls).toEqual([expect.objectContaining({ paymentSessionId: order.paymentSessionId, redirectTarget: '_modal' })]);
-
-    await expect(owner.getByText('Payment successful! Your invoice has been settled.')).toBeVisible();
-    await expect(invoiceRows.filter({ hasText: 'Paid' })).toHaveCount(1);
-    await expect(invoiceRows.getByRole('button', { name: 'Pay Now' })).toHaveCount(0);
-
-    // Server truth, fetched from the page with only the httpOnly session cookie.
-    const status = await apiGetFromPage(owner, `/payments/status/${encodeURIComponent(order.cfOrderId)}`);
-    expect(status.status).toBe(200);
-    expect(status.body.payment).toMatchObject({ status: 'CAPTURED', invoiceNumber, amount: 1180 });
-
-    const history = await apiGetFromPage(owner, '/payments/history');
-    expect(history.status).toBe(200);
-    const forInvoice = history.body.payments.filter((p) => p.invoiceNumber === invoiceNumber);
-    expect(forInvoice.filter((p) => p.status === 'CAPTURED')).toHaveLength(1);
+    // Resale report & Premium Waitlist
+    await owner.goto(`/resale-report/${vehicleId}`);
+    await expect(owner.getByRole('heading', { name: 'Premium Vehicle Report' })).toBeVisible();
+    await owner.getByRole('button', { name: 'Join the Waitlist' }).click();
+    await owner.getByLabel(/^Phone Number/).fill('9876543210');
+    await owner.getByRole('button', { name: 'Join the Waitlist' }).click();
+    await expect(owner.getByText("You're on the list! We'll notify you when the Premium Vehicle Report launches.")).toBeVisible();
   });
 
   test('5. owner reloads and is still signed in (cookie session restore)', async () => {
+    await owner.goto('/user-dashboard');
     await owner.reload();
-    await expect(owner).toHaveURL(/\/payments$/);
-    await expect(owner.getByRole('heading', { name: 'Payment Center' })).toBeVisible();
-    await expect(owner.getByRole('row').filter({ hasText: invoiceNumber }).filter({ hasText: 'Paid' })).toHaveCount(1);
+    await expect(owner).toHaveURL(/\/user-dashboard$/);
+    await expect(owner.getByRole('heading', { name: 'User Dashboard' })).toBeVisible();
     const storageKeys = await owner.evaluate(() => Object.keys(window.localStorage));
     expect(storageKeys).not.toContain('token');
   });
@@ -187,7 +187,7 @@ test.describe('cross-role booking, invoice and payment journey', () => {
     const cookies = await ownerContext.cookies(API_URL);
     expect(cookies.find((c) => c.name === 'dp_session')).toBeUndefined();
 
-    for (const path of ['/payments', '/user-dashboard', '/add-vehicle']) {
+    for (const path of ['/user-dashboard', '/add-vehicle']) {
       await owner.goto(path);
       await expect(owner, `${path} should require a session`).toHaveURL(/\/login$/);
     }

@@ -17,7 +17,7 @@ const GarageDashboard = () => {
   const navigate = useNavigate();
   const { role } = useAuth();
   const {
-    profile, services, bookings, notifications, revenueSummary,
+    profile, services, bookings, notifications,
     loading, error, retry,
     pendingBookingId, updateBookingStatus,
     sendingInfoRequest, requestInfo,
@@ -94,7 +94,7 @@ const GarageDashboard = () => {
         completedCount={completedCount}
       />
 
-      <RevenueOverview revenueSummary={revenueSummary} />
+      <RevenueOverview bookings={bookings} services={services} />
 
       {/* Capacity & Vehicles In Progress Control Center */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

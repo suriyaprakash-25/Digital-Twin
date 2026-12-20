@@ -1,20 +1,28 @@
 import { Wrench, Hash, IndianRupee, Building, CheckCircle, AlertTriangle, FileText, ChevronDown, ChevronUp, Receipt, MoreVertical, Trash2 } from 'lucide-react';
-import PaymentButton from '../payment/PaymentButton';
+import { BETA_MESSAGES } from '../../config/features';
 import ServiceRecordDetails from './ServiceRecordDetails';
 
 const formatServiceTitle = (serviceType) => (/^\d+$/.test(String(serviceType || '').trim())
     ? `Periodic Service (${Number(serviceType).toLocaleString()} km)`
     : serviceType || 'General Maintenance');
 
-const PaymentStatusPill = ({ paid }) => (paid ? (
-    <span className="flex items-center text-[10px] md:text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 md:px-2.5 md:py-1 rounded-md border border-emerald-200">
-        <CheckCircle className="h-3 w-3 md:h-3.5 md:w-3.5 mr-1 text-emerald-600" aria-hidden="true" /> PAID ✓
-    </span>
-) : (
-    <span className="flex items-center text-[10px] md:text-xs font-black text-amber-700 bg-amber-50 px-2 py-0.5 md:px-2.5 md:py-1 rounded-md border border-amber-200">
-        UNPAID
-    </span>
-));
+const PaymentStatusPill = ({ paymentStatus }) => {
+    if (paymentStatus === 'PAID') {
+        return (
+            <span className="flex items-center text-[10px] md:text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 md:px-2.5 md:py-1 rounded-md border border-emerald-200">
+                <CheckCircle className="h-3 w-3 md:h-3.5 md:w-3.5 mr-1 text-emerald-600" aria-hidden="true" /> PAID ✓
+            </span>
+        );
+    }
+    if (paymentStatus === 'DIRECT_AT_GARAGE') {
+        return (
+            <span className="flex items-center text-[10px] md:text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 md:px-2.5 md:py-1 rounded-md border border-teal-200">
+                Pay at Garage
+            </span>
+        );
+    }
+    return null;
+};
 
 /** Garage-only overflow menu (currently: delete record). */
 const RecordMenu = ({ open, onToggle, onDelete }) => (
@@ -50,8 +58,8 @@ const RecordMenu = ({ open, onToggle, onDelete }) => (
  * a dedicated button carries the keyboard/screen-reader toggle (aria-expanded).
  */
 const ServiceRecordCard = ({
-    service, vehicle, isGarage, isExpanded, onToggleExpand, menuOpen, onToggleMenu, onDelete,
-    onViewInvoice, onViewReceipt, onOpenPhoto, onPaymentSuccess,
+    service, isGarage, isExpanded, onToggleExpand, menuOpen, onToggleMenu, onDelete,
+    onViewInvoice, onViewReceipt, onOpenPhoto,
 }) => {
     const serviceKey = service.id || service._id;
     const detailsId = `service-details-${serviceKey}`;
@@ -89,7 +97,7 @@ const ServiceRecordCard = ({
                                         <CheckCircle className="h-3 w-3 md:h-3.5 md:w-3.5 mr-1" aria-hidden="true" /> Verified
                                     </span>
                                 )}
-                                <PaymentStatusPill paid={service.paymentStatus === 'PAID'} />
+                                <PaymentStatusPill paymentStatus={service.paymentStatus} />
                                 {service.invoiceNumber && (
                                     <span className="font-mono text-[10px] md:text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                                         {service.invoiceNumber}
@@ -176,8 +184,10 @@ const ServiceRecordCard = ({
                                     {(parseFloat(service.totalCost) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
                             </div>
-                            {!isGarage && (
-                                <PaymentButton service={service} vehicle={vehicle} onPaymentSuccess={onPaymentSuccess} />
+                            {!isGarage && service.paymentStatus !== 'PAID' && (parseFloat(service.totalCost) || 0) > 0 && (
+                                <span className="text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-xl max-w-xs">
+                                    {BETA_MESSAGES.invoiceNotice}
+                                </span>
                             )}
                         </div>
                     </div>

@@ -19,7 +19,7 @@ const VERIFICATION_STATUS = Object.freeze({
 });
 
 const SERVICE_STATUS = Object.freeze({ COMPLETED: 'COMPLETED' });
-const INVOICE_STATUS = Object.freeze({ FINALIZED: 'FINALIZED', UNPAID: 'UNPAID' });
+const INVOICE_STATUS = Object.freeze({ FINALIZED: 'FINALIZED', UNPAID: 'UNPAID', DIRECT_AT_GARAGE: 'DIRECT_AT_GARAGE' });
 const BOOKING_STATUS = Object.freeze({ COMPLETED: 'COMPLETED' });
 
 const ROLES = Object.freeze({ ADMIN: 'ADMIN', GARAGE: 'GARAGE', DEFAULT_RECORD_ROLE: 'Vehicle Owner' });
@@ -38,6 +38,7 @@ const DEFAULTS = Object.freeze({
   LABOUR_FALLBACK_DESCRIPTION: 'Labour Charges',
   ADDITIONAL_CHARGE_DESCRIPTION: 'Additional Charge',
   PAYMENTS_URL: '/payments',
+  HISTORY_PATH_PREFIX: '/service-history',
 });
 
 const GARAGE_LISTING = Object.freeze({

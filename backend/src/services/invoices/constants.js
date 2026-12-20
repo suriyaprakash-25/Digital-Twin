@@ -11,6 +11,7 @@ const SERVICE_PAYMENT_STATUS = Object.freeze({
   PARTIALLY_PAID: 'PARTIALLY_PAID',
   REFUNDED: 'REFUNDED',
   PARTIALLY_REFUNDED: 'PARTIALLY_REFUNDED',
+  DIRECT_AT_GARAGE: 'DIRECT_AT_GARAGE',
 });
 
 /** Once any money has been taken, line items and totals are frozen. */

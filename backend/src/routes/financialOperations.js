@@ -11,6 +11,7 @@ const { approveSettlement, placeSettlementHold, releaseSettlementHold, HIGH_VALU
 const { scheduleSettlementRetry } = require('../services/settlementRetryService');
 const { getSettlementProvider } = require('../services/settlementProvider');
 const { logFinancialAudit } = require('../services/auditService');
+const { requireSettlementsEnabled } = require('../config/betaConfig');
 const { aggregateKpis, countWhere, sumWhere, inList, equals } = require('../core/aggregation');
 
 function safeObjectId(id) {
@@ -134,7 +135,7 @@ router.get('/high-value', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_
 /**
  * POST /api/admin/settlements/:id/approve
  */
-router.post('/:id/approve', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_APPROVE), financialMutationLimiter, requireIdempotency, async (req, res) => {
+router.post('/:id/approve', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_APPROVE), financialMutationLimiter, requireIdempotency, async (req, res) => {
   const { id } = req.params;
   const { confirmation } = req.body;
 
@@ -167,7 +168,7 @@ router.post('/:id/approve', requireAuth, requirePermission(PERMISSIONS.SETTLEMEN
 /**
  * POST /api/admin/settlements/:id/second-approve
  */
-router.post('/:id/second-approve', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_APPROVE), financialMutationLimiter, requireIdempotency, async (req, res) => {
+router.post('/:id/second-approve', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_APPROVE), financialMutationLimiter, requireIdempotency, async (req, res) => {
   const { id } = req.params;
   const { confirmation } = req.body;
 
@@ -198,7 +199,7 @@ router.post('/:id/second-approve', requireAuth, requirePermission(PERMISSIONS.SE
 /**
  * POST /api/admin/settlements/:id/reject
  */
-router.post('/:id/reject', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_REJECT), financialMutationLimiter, requireIdempotency, async (req, res) => {
+router.post('/:id/reject', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_REJECT), financialMutationLimiter, requireIdempotency, async (req, res) => {
   const { id } = req.params;
   const { reason, confirmation } = req.body;
 
@@ -277,7 +278,7 @@ router.post('/:id/reject', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT
 /**
  * POST /api/admin/settlements/:id/hold
  */
-router.post('/:id/hold', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_HOLD), financialMutationLimiter, async (req, res) => {
+router.post('/:id/hold', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_HOLD), financialMutationLimiter, async (req, res) => {
   const { id } = req.params;
   const { reason, note, confirmation } = req.body;
 
@@ -305,7 +306,7 @@ router.post('/:id/hold', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_H
 /**
  * POST /api/admin/settlements/:id/release-hold
  */
-router.post('/:id/release-hold', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_HOLD), financialMutationLimiter, async (req, res) => {
+router.post('/:id/release-hold', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_HOLD), financialMutationLimiter, async (req, res) => {
   const { id } = req.params;
   const { holdId, releaseNote, confirmation } = req.body;
 
@@ -333,7 +334,7 @@ router.post('/:id/release-hold', requireAuth, requirePermission(PERMISSIONS.SETT
 /**
  * POST /api/admin/settlements/:id/process
  */
-router.post('/:id/process', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_PROCESS), financialMutationLimiter, requireIdempotency, async (req, res) => {
+router.post('/:id/process', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_PROCESS), financialMutationLimiter, requireIdempotency, async (req, res) => {
   const { id } = req.params;
   const { confirmation, simulationMode } = req.body;
 
@@ -490,7 +491,7 @@ router.post('/:id/process', requireAuth, requirePermission(PERMISSIONS.SETTLEMEN
 /**
  * POST /api/admin/settlements/:id/retry
  */
-router.post('/:id/retry', requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_RETRY), financialMutationLimiter, async (req, res) => {
+router.post('/:id/retry', requireSettlementsEnabled(), requireAuth, requirePermission(PERMISSIONS.SETTLEMENT_RETRY), financialMutationLimiter, async (req, res) => {
   const { id } = req.params;
 
   try {

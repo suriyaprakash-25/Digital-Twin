@@ -1,3 +1,5 @@
+const { getBetaConfig } = require('./betaConfig');
+
 /**
  * DrivePortz Environment & Configuration Validator
  * Ensures fail-fast behavior on missing or insecure environment settings.
@@ -70,20 +72,23 @@ function validateEnvironment(env = process.env) {
     errors.push('MONGODB_URI (or MONGO_URI) cannot use placeholder credentials in production/staging.');
   }
 
-  // 3. Cashfree Configuration
+  // 3. Cashfree Configuration (optional during Free Beta since online payments are disabled)
+  const betaConfig = getBetaConfig(env);
   const cashfreeAppId     = env.CASHFREE_APP_ID;
   const cashfreeSecretKey = env.CASHFREE_SECRET_KEY;
   // Cashfree signs webhooks with the Secret Key by default unless an optional separate webhook secret is provided
   const cashfreeWebhookSecret = env.CASHFREE_WEBHOOK_SECRET || env.CASHFREE_SECRET_KEY;
 
-  if (isProduction) {
-    if (!cashfreeAppId || isPlaceholder(cashfreeAppId)) errors.push('A non-placeholder CASHFREE_APP_ID is required in production.');
-    if (!cashfreeSecretKey || isPlaceholder(cashfreeSecretKey)) errors.push('A non-placeholder CASHFREE_SECRET_KEY is required in production.');
-    if (!cashfreeWebhookSecret || isPlaceholder(cashfreeWebhookSecret)) {
-      errors.push('A non-placeholder CASHFREE_SECRET_KEY (or CASHFREE_WEBHOOK_SECRET) is required in production for webhook signature verification.');
+  if (!betaConfig.betaMode) {
+    if (isProduction) {
+      if (!cashfreeAppId || isPlaceholder(cashfreeAppId)) errors.push('A non-placeholder CASHFREE_APP_ID is required in production.');
+      if (!cashfreeSecretKey || isPlaceholder(cashfreeSecretKey)) errors.push('A non-placeholder CASHFREE_SECRET_KEY is required in production.');
+      if (!cashfreeWebhookSecret || isPlaceholder(cashfreeWebhookSecret)) {
+        errors.push('A non-placeholder CASHFREE_SECRET_KEY (or CASHFREE_WEBHOOK_SECRET) is required in production for webhook signature verification.');
+      }
+    } else if (!cashfreeAppId || !cashfreeSecretKey) {
+      warnings.push('Cashfree credentials missing or incomplete; payment-gateway calls will not work.');
     }
-  } else if (!cashfreeAppId || !cashfreeSecretKey) {
-    warnings.push('Cashfree credentials missing or incomplete; payment-gateway calls will not work.');
   }
 
   // 4. Settlement Safety Gate
@@ -161,7 +166,9 @@ function validateEnvironment(env = process.env) {
     settlementMode,
     settlementProvider,
     allowMockSettlementsInProduction,
-    financialJobsEnabled
+    financialJobsEnabled,
+    betaMode: betaConfig.betaMode,
+    paymentsEnabled: betaConfig.paymentsEnabled
   };
 }
 

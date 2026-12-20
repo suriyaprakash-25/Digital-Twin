@@ -14,6 +14,8 @@ process.env.JWT_SECRET_KEY = process.env.JWT_SECRET_KEY || 'booking-suite-secret
 process.env.MONGO_DB_NAME = `driveportz_booking_dispute_suite_${process.pid}`;
 process.env.EMAIL_PROVIDER = 'mock';
 process.env.JOB_WORKER_ENABLED = 'false';
+process.env.BETA_MODE = 'false';
+process.env.PAYMENTS_ENABLED = 'true';
 
 const assert = require('assert');
 const fs = require('fs');

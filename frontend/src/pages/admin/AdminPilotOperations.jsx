@@ -60,6 +60,8 @@ export default function AdminPilotOperations() {
   const [analytics, setAnalytics] = useState(null);
   const [support, setSupport] = useState([]);
   const [supportMetrics, setSupportMetrics] = useState({ open: 0, urgent: 0, slaBreached: 0, total: 0 });
+  const [waitlist, setWaitlist] = useState([]);
+  const [waitlistTotal, setWaitlistTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
@@ -68,13 +70,16 @@ export default function AdminPilotOperations() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [analyticsData, supportData] = await Promise.all([
+      const [analyticsData, supportData, waitlistData] = await Promise.all([
         apiGet(`/admin/pilot/analytics?days=${days}`),
-        apiGet('/admin/pilot/support?limit=50')
+        apiGet('/admin/pilot/support?limit=50'),
+        apiGet('/admin/resale-waitlist?limit=25').catch(() => ({ entries: [], total: 0 }))
       ]);
       setAnalytics(analyticsData?.analytics || null);
       setSupport(supportData?.items || []);
       setSupportMetrics(supportData?.metrics || { open: 0, urgent: 0, slaBreached: 0, total: 0 });
+      setWaitlist(waitlistData?.entries || []);
+      setWaitlistTotal(waitlistData?.total || 0);
     } catch (error) {
       setLoadError(getErrorMessage(error, 'Failed to load pilot operations'));
     } finally {
@@ -255,6 +260,45 @@ export default function AdminPilotOperations() {
                       <option value="ARCHIVED">Archived</option>
                     </select>
                   </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="border-b border-slate-100 p-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">Premium Vehicle Report Waitlist</h2>
+            <p className="text-xs text-slate-500">Customer demand collected during Free Beta ({waitlistTotal} total sign-ups)</p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Phone</th>
+                <th className="px-4 py-3">Vehicle ID</th>
+                <th className="px-4 py-3">Interest / Contact</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {waitlist.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="px-4 py-8 text-center text-slate-500">
+                    No Premium Report waitlist sign-ups yet.
+                  </td>
+                </tr>
+              ) : waitlist.map((entry) => (
+                <tr key={entry.id} className="hover:bg-slate-50/60">
+                  <td className="px-4 py-3 font-bold text-slate-900">{entry.name}</td>
+                  <td className="px-4 py-3 text-slate-700">{entry.email}</td>
+                  <td className="px-4 py-3 text-slate-700">{entry.phone}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-slate-600">{entry.vehicleId || '—'}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{entry.interestType} • {entry.preferredContactMethod}</td>
                 </tr>
               ))}
             </tbody>

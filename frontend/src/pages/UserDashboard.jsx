@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Car, Bell, CheckCircle2, XCircle, Info, ChevronRight, Activity, CalendarClock, Loader2 } from 'lucide-react';
+import { Car, Bell, CheckCircle2, XCircle, Info, ChevronRight, Activity, CalendarClock, Loader2, QrCode, ShieldAlert, Sparkles } from 'lucide-react';
 import { apiGet, apiPatch, apiPost, getErrorMessage } from '../utils/api';
 import { statusMeta } from '../utils/statusMeta';
 import { useAsync } from '../hooks/useAsync';
@@ -11,27 +11,31 @@ import ProvideInfoModal from '../components/dashboard/ProvideInfoModal';
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
 async function loadDashboard() {
-  const [vehicles, bookings, notifications, pendingTransfers] = await Promise.all([
+  const [vehicles, bookings, notifications, pendingTransfers, remindersRes, waitlistRes] = await Promise.all([
     apiGet('/vehicles/myvehicles'),
     apiGet('/bookings/my'),
     apiGet('/notifications', { limit: 20 }),
     apiGet('/ownership/pending'),
+    apiGet('/reminders').catch(() => []),
+    apiGet('/resale/waitlist/mine').catch(() => ({ entries: [] })),
   ]);
   return {
     vehicles: asArray(vehicles),
     bookings: asArray(bookings),
     notifications: asArray(notifications),
     pendingTransfers: asArray(pendingTransfers),
+    reminders: asArray(remindersRes),
+    waitlistEntries: asArray(waitlistRes?.entries),
   };
 }
 
-const EMPTY = { vehicles: [], bookings: [], notifications: [], pendingTransfers: [] };
+const EMPTY = { vehicles: [], bookings: [], notifications: [], pendingTransfers: [], reminders: [], waitlistEntries: [] };
 
 const UserDashboard = () => {
   const navigate = useNavigate();
   const { showError } = useToast();
   const { data, error, loading, refetch } = useAsync(loadDashboard, []);
-  const { vehicles, bookings, notifications, pendingTransfers } = data || EMPTY;
+  const { vehicles, bookings, notifications, pendingTransfers, reminders, waitlistEntries } = data || EMPTY;
   const [provideInfoBookingId, setProvideInfoBookingId] = useState(null);
   const [transferAction, setTransferAction] = useState(null); // `${id}:accept|reject` while in flight
 
@@ -187,7 +191,18 @@ const UserDashboard = () => {
                       <div className="text-[10px] md:text-xs font-medium text-slate-600 mt-0.5">{[v.brand, v.model].filter(Boolean).join(' ')}</div>
                     </div>
                   </div>
-                  <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse"></div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      role="link"
+                      tabIndex={0}
+                      onClick={(e) => { e.stopPropagation(); navigate(`/passport/${v.id}`); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); navigate(`/passport/${v.id}`); } }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-100 text-[10px] font-bold hover:bg-teal-100"
+                    >
+                      <QrCode className="w-3 h-3" /> Passport
+                    </span>
+                    <div className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse"></div>
+                  </div>
                 </button>
               ))
             )}
@@ -254,6 +269,69 @@ const UserDashboard = () => {
               })
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Upcoming Free Reminders & Premium Waitlist Status */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
+        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 md:p-6 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base md:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-teal-600" />
+              Upcoming Insurance, PUC &amp; Service Reminders
+            </h2>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+              Free Beta
+            </span>
+          </div>
+          {reminders.length === 0 ? (
+            <p className="text-xs md:text-sm text-slate-500 py-4">No upcoming expiries in the next 60 days.</p>
+          ) : (
+            <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+              {reminders.slice(0, 6).map((r) => (
+                <div key={r.id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div>
+                    <div className="text-xs md:text-sm font-bold text-slate-900">{r.title} • {r.vehicleNumber}</div>
+                    <div className="text-[11px] text-slate-500">Due {r.dueDate}</div>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${r.daysRemaining < 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                    {r.daysRemaining < 0 ? `Overdue by ${Math.abs(r.daysRemaining)}d` : `In ${r.daysRemaining}d`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 md:p-6 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-base md:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-teal-600" />
+                Premium Report Waitlist
+              </h2>
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                Coming Soon
+              </span>
+            </div>
+            {waitlistEntries.length > 0 ? (
+              <p className="text-xs md:text-sm text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                You&apos;re on the list for {waitlistEntries.length} vehicle{waitlistEntries.length === 1 ? '' : 's'}! Free resale reports remain available during beta.
+              </p>
+            ) : (
+              <p className="text-xs md:text-sm text-slate-600">
+                Resale reports are free during beta. Join the Premium Vehicle Report waitlist from any vehicle&apos;s Resale Report page.
+              </p>
+            )}
+          </div>
+          {vehicles[0] && (
+            <Link
+              to={`/resale-report/${vehicles[0].id}`}
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-xs font-bold transition-colors"
+            >
+              View Free Resale Report &amp; Waitlist
+            </Link>
+          )}
         </div>
       </div>
 

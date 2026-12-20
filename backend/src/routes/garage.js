@@ -86,20 +86,35 @@ router.post(
         return res.status(403).json({ msg: 'This service record is not assigned to your garage' });
       }
 
+      if (
+        service.verifiedService === true &&
+        service.verifiedGarageId &&
+        String(service.verifiedGarageId) !== String(req.garageProfile._id)
+      ) {
+        removeTemporaryFile(req.file);
+        return res.status(403).json({ msg: 'Verified service record belongs to another garage and cannot be modified' });
+      }
+
       const garageReportedKm = req.body.garageReportedKm;
       const repairSeverity = req.body.repairSeverity || 'Normal';
       const garageNotes = req.body.garageNotes || '';
 
+      let parsedGarageKm = null;
+      if (garageReportedKm !== undefined && garageReportedKm !== null && String(garageReportedKm).trim() !== '') {
+        parsedGarageKm = parseInt(garageReportedKm, 10);
+        if (Number.isNaN(parsedGarageKm) || parsedGarageKm < 0) {
+          removeTemporaryFile(req.file);
+          return res.status(400).json({ msg: 'Garage reported odometer reading must be a valid non-negative number' });
+        }
+      }
+
       let tamperFlag = false;
       const tamperReasons = [];
+      const submittedOdometerKm = parseInt(service.odometerKm || 0, 10) || 0;
 
-      if (garageReportedKm) {
-        const gKm = parseInt(garageReportedKm, 10);
-        const oKm = parseInt(service.odometerKm || 0, 10);
-        if (!Number.isNaN(gKm) && !Number.isNaN(oKm) && Math.abs(gKm - oKm) > 50) {
-          tamperFlag = true;
-          tamperReasons.push(`Odometer Mismatch: Owner reported ${oKm}km, Garage reported ${gKm}km`);
-        }
+      if (parsedGarageKm !== null && Math.abs(parsedGarageKm - submittedOdometerKm) > 50) {
+        tamperFlag = true;
+        tamperReasons.push(`Odometer Mismatch: Owner reported ${submittedOdometerKm}km, Garage reported ${parsedGarageKm}km`);
       }
 
       let billUrl = service.billUrl;
@@ -111,19 +126,36 @@ router.post(
         billUrl = persistedBill.url;
       }
 
-      const updateData = {
-        verifiedService: true,
-        verificationStatus: !tamperFlag ? 'Verified' : 'Flagged',
+      const verifiedAt = new Date();
+      const verifiedGarageId = String(req.garageProfile._id);
+      const verificationStatus = !tamperFlag ? 'Verified' : 'Flagged';
+      const historyEntry = {
+        submittedOdometerKm,
+        verifiedOdometerKm: parsedGarageKm,
+        verificationStatus,
+        verifiedGarageId,
         verifierId,
         verifierRole,
-        verifiedGarageId: String(req.garageProfile._id),
-        garageReportedKm,
+        tamperFlag,
+        tamperReasons,
+        verifiedAt
+      };
+
+      const updateData = {
+        verifiedService: true,
+        verificationStatus,
+        verifierId,
+        verifierRole,
+        verifiedGarageId,
+        submittedOdometerKm,
+        verifiedOdometerKm: parsedGarageKm,
+        garageReportedKm: parsedGarageKm !== null ? parsedGarageKm : garageReportedKm,
         repairSeverity,
         garageVerificationNotes: garageNotes,
         tamperFlag,
         tamperReasons,
         billUrl,
-        verifiedAt: new Date()
+        verifiedAt
       };
 
       if (persistedBill) {
@@ -132,7 +164,10 @@ router.post(
         updateData.billResourceType = persistedBill.resourceType || 'auto';
       }
 
-      await services.updateOne({ _id: serviceObjectId }, { $set: updateData });
+      await services.updateOne(
+        { _id: serviceObjectId },
+        { $set: updateData, $push: { verificationHistory: historyEntry } }
+      );
       billStoredOnService = true;
 
       if (persistedBill && service.billUrl && service.billUrl !== persistedBill.url) {
@@ -159,7 +194,12 @@ router.post(
       return res.status(200).json({
         msg: 'Service verified successfully',
         tamperDetected: tamperFlag,
-        tamperReasons
+        tamperReasons,
+        submittedOdometerKm,
+        verifiedOdometerKm: parsedGarageKm,
+        verificationStatus,
+        verifiedGarageId,
+        verifiedAt
       });
     } catch (e) {
       if (!billStoredOnService && persistedBill) {

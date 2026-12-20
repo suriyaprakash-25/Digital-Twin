@@ -17,6 +17,7 @@ const { asString } = require('../../core/text');
 const { toPaise, fromPaise } = require('../../utils/money');
 const { SETTLEMENT_STATUS } = require('../settlementStateMachine');
 const { SETTLEMENT_REQUEST, REASON_CODES, ERROR_CODES, MSG, minSettlementPaise } = require('./constants');
+const { assertSettlementsEnabled } = require('../../config/betaConfig');
 const { parseRequestedAmount, selectEarningsForPayout, rupeesLabel } = require('./settlementSelection');
 
 /** 400 with the eligibility reason code (`{ success:false, reasonCode, message }`). */
@@ -116,6 +117,7 @@ function createSettlementRequestService({
    * @returns {Promise<{ settlement: object, message: string }>}
    */
   async function requestSettlement({ user, body = {}, req }) {
+    assertSettlementsEnabled();
     const amountRupees = parseRequestedAmount(body.amount);
     const lockKey = `garage:${String(user.id)}`;
     const token = newToken();

@@ -7,6 +7,7 @@ const { ValidationError } = require('../../core/errors');
 const { asString } = require('../../core/text');
 const { PAYOUT_PROFILE, MSG } = require('./constants');
 const { toPayoutProfile } = require('./earningsPresenters');
+const { assertSettlementsEnabled } = require('../../config/betaConfig');
 
 function maskIfsc(ifsc) {
   return `${ifsc.slice(0, 4)}***${ifsc.slice(-3)}`;
@@ -38,6 +39,7 @@ function createPayoutProfileService({ repos, resolveGarageIds, now = () => new D
   }
 
   async function saveProfile(user, body) {
+    assertSettlementsEnabled();
     const fields = buildMaskedProfile(body);
     await repos.payoutProfiles.upsertForGarage(String(user.id), fields, now());
     return toPayoutProfile(fields);

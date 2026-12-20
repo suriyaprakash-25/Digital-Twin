@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, lazy, Suspense } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
 import { motion as Motion } from 'framer-motion';
 import SEO from '../components/SEO';
 import { useAuth } from '../context/authContextCore';
@@ -278,17 +279,18 @@ const LandingPage = () => {
       >
 
         {/* ════════════════════════════════
-           NAVBAR
+           NAVBAR & GLOBAL BETA BANNER
       ════════════════════════════════ */}
-        <nav style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999,
-          paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
-          backdropFilter: 'blur(20px)',
-          borderBottom: '1px solid rgba(226,232,240,.8)',
-          boxShadow: scrolled ? '0 2px 20px rgba(0,0,0,.06)' : 'none',
-          transition: 'all .35s ease',
-        }} className="px-4 sm:px-10">
+        <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999 }}>
+          <BetaBanner />
+          <nav style={{
+            paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
+            backdropFilter: 'blur(20px)',
+            borderBottom: '1px solid rgba(226,232,240,.8)',
+            boxShadow: scrolled ? '0 2px 20px rgba(0,0,0,.06)' : 'none',
+            transition: 'all .35s ease',
+          }} className="px-4 sm:px-10">
           {/* Logo */}
           <div
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -326,12 +328,13 @@ const LandingPage = () => {
               Get Started <ArrowRight size={12} className="shrink-0" />
             </Link>
           </div>
-        </nav>
+          </nav>
+        </header>
 
         {/* ════════════════════════════════
            HERO – Full-width immersive layout
       ════════════════════════════════ */}
-        <main className="pt-20 md:pt-24 pb-20 md:pb-10">
+        <main className="pt-28 md:pt-32 pb-20 md:pb-10">
           <div className="max-w-[1440px] mx-auto px-4 md:px-8 lg:px-12">
             <div className="flex flex-col md:flex-row items-center md:items-stretch min-h-0 md:min-h-[680px] gap-4 md:gap-0">
 
@@ -898,7 +901,7 @@ const LandingPage = () => {
               <div className="relative z-10">
                 <div className="inline-flex items-center gap-2 bg-teal-50 border border-teal-200 rounded-full px-4 py-1 mb-6">
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0d9488', display: 'inline-block', animation: 'dotPulse 2s ease-in-out infinite' }} />
-                  <span style={{ fontSize: '.7rem', fontWeight: 700, color: '#0d9488', letterSpacing: '.08em' }}>FREE TO GET STARTED</span>
+                  <span style={{ fontSize: '.7rem', fontWeight: 700, color: '#0d9488', letterSpacing: '.08em' }}>BETA: ALL FEATURES FREE</span>
                 </div>
                 <h2 className="text-2xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight mb-4 text-slate-900">
                   Start Protecting Your <span className="shimmer-text">Vehicle Today</span>
@@ -965,9 +968,10 @@ const LandingPage = () => {
             </div>
           </div>
 
-          {/* Bottom copyright section */}
-          <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 text-center md:text-left">
+          {/* Bottom copyright & beta notice */}
+          <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center md:text-left">
             <div style={{ fontSize: '.8rem', color: '#94a3b8' }}>© 2026 DrivePortz. All rights reserved.</div>
+            <BetaFooterNote />
           </div>
         </footer>
 

@@ -10,6 +10,7 @@ import GarageCard from '../components/marketplace/GarageCard';
 import CustomIssueModal from '../components/marketplace/CustomIssueModal';
 import IssuePhotosModal from '../components/marketplace/IssuePhotosModal';
 import { filterGarages, useMarketplaceData } from '../components/marketplace/useMarketplaceData';
+import { BETA_MESSAGES } from '../config/features';
 
 const Marketplace = () => {
   const { showToast } = useToast();
@@ -89,6 +90,9 @@ const Marketplace = () => {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Garages</h1>
           <p className="text-slate-500 font-medium mt-1 text-sm sm:text-base">Choose a garage service and request a booking</p>
+          <p className="mt-2 inline-flex items-center px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
+            {BETA_MESSAGES.bookingCustomer}
+          </p>
         </div>
 
         <MarketplaceFilters

@@ -17,6 +17,7 @@ const { ConflictError, UpstreamError, ValidationError } = require('../../core/er
 const { PAYMENTS } = require('../../core/constants');
 const { logger } = require('../logger');
 const { resolveGatewayForPayment } = require('./gateways');
+const { assertPaymentsEnabled } = require('../../config/betaConfig');
 const { REFUNDABLE_STATUSES, serviceFilterForPayment } = require('./paymentRecords');
 
 const roundRupees = (value) => Math.round((Number(value) || 0) * PAYMENTS.PAISE_PER_RUPEE) / PAYMENTS.PAISE_PER_RUPEE;
@@ -48,6 +49,7 @@ async function syncServiceRefundState(db, payment) {
  * @param {object} [params.context] extra fields stored on the refund entry (e.g. disputeNumber)
  */
 async function initiateRefund({ db, payment, amount, reason, actor, context = {} }) {
+  assertPaymentsEnabled('Online refunds are unavailable during DrivePortz Free Beta.');
   const payments = db.collection('payments');
 
   if (!REFUNDABLE_STATUSES.includes(payment.status)) {

@@ -12,6 +12,7 @@ import BookingRequestModal from '../components/garage/BookingRequestModal';
 import CustomIssueModal from '../components/garage/CustomIssueModal';
 import BookingSuccessModal from '../components/garage/BookingSuccessModal';
 import ErrorState from '../components/common/ErrorState';
+import { BETA_MESSAGES } from '../config/features';
 import { apiGet, getErrorMessage } from '../utils/api';
 import { useAuth } from '../context/authContextCore';
 
@@ -165,13 +166,18 @@ const GarageDetails = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-8 animate-in fade-in duration-300">
       {/* Back Button */}
-      <button
-        type="button"
-        onClick={() => navigate('/marketplace')}
-        className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors group"
-      >
-        <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to Garages Marketplace
-      </button>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/marketplace')}
+          className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors group"
+        >
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Back to Garages Marketplace
+        </button>
+        <div className="px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
+          {BETA_MESSAGES.bookingCustomer}
+        </div>
+      </div>
 
       {/* Section 1: Garage Header */}
       <GarageHeader

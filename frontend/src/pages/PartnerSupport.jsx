@@ -37,7 +37,7 @@ const PartnerSupport = () => {
             <h2 className="text-2xl font-bold text-slate-900">Submit a Support Request</h2>
           </div>
           <p className="text-slate-600 mb-6">
-            For non-urgent matters, use the in-app Feedback button and choose Booking Issue, Payment Issue, Garage Complaint, Account Issue, or Bug Report. Include the details below:
+            For non-urgent matters, use the in-app Feedback button and choose Booking Issue, Garage Complaint, Account Issue, or Bug Report. Include the details below:
           </p>
           <div className="overflow-x-auto rounded-lg border border-slate-200">
             <table className="min-w-full divide-y divide-slate-200">

@@ -12,6 +12,7 @@ const {
   EVIDENCE, LIMITS, DEFAULTS, ACTOR_ROLES, MSG,
 } = require('./constants');
 const { DISPUTE_ACTIONS, applyDisputeAction } = require('./disputeStateMachine');
+const { assertPaymentsEnabled } = require('../../config/betaConfig');
 // Statuses with captured funds ('PAID' is a legacy alias of CAPTURED).
 const DISPUTABLE_PAYMENT_STATUSES = Object.freeze(['CAPTURED', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']);
 
@@ -200,6 +201,7 @@ function createDisputeCommandService({ repos, queries, storage, nextDisputeNumbe
   }
 
   async function refundForResolution({ dispute, adminId, resolution, resolutionNote, refundAmount }) {
+    assertPaymentsEnabled('Dispute refunds are unavailable during DrivePortz Free Beta.');
     const payment = await findPayment(dispute.paymentId);
     if (!payment) throw new NotFoundError(MSG.REFUND_PAYMENT_NOT_FOUND);
     const balance = Math.max(0, (Number.parseFloat(payment.amount) || 0) - (Number.parseFloat(payment.totalRefundedAmount) || 0) - (Number.parseFloat(payment.pendingRefundAmount) || 0));

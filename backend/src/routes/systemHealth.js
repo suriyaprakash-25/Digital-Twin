@@ -4,6 +4,8 @@ const { getDb, getMongoStatus } = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const { requirePermission, PERMISSIONS } = require('../middleware/permissionMiddleware');
 
+const { getBetaConfig, publicBetaSnapshot } = require('../config/betaConfig');
+
 function financialJobsStatus() {
   const requested = String(process.env.FINANCIAL_JOBS_ENABLED || '').trim().toLowerCase() === 'true';
   return requested ? 'blocked_not_started' : 'disabled';
@@ -60,14 +62,17 @@ router.get('/', async (req, res) => {
 
   const healthy = mongoStatus.connected && dbOk;
 
+  const beta = publicBetaSnapshot();
   return res.status(healthy ? 200 : 503).json({
     status: healthy ? 'healthy' : 'unhealthy',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
+    beta,
     services: {
       database: healthy ? 'healthy' : 'degraded',
-      razorpay: process.env.RAZORPAY_KEY_ID ? 'configured' : 'not_configured',
-      settlement: process.env.SETTLEMENT_PROVIDER || 'mock',
+      razorpay: beta.betaMode ? 'disabled_in_beta' : (process.env.RAZORPAY_KEY_ID ? 'configured' : 'not_configured'),
+      cashfree: beta.betaMode ? 'disabled_in_beta' : (process.env.CASHFREE_APP_ID ? 'configured' : 'not_configured'),
+      settlement: beta.betaMode ? 'disabled_in_beta' : (process.env.SETTLEMENT_PROVIDER || 'mock'),
       financialJobs: financialJobsStatus()
     }
   });
@@ -107,6 +112,8 @@ router.get('/detailed', requireAuth, requirePermission(PERMISSIONS.FINANCIAL_REP
     },
     configuration: {
       nodeEnv: process.env.NODE_ENV || 'development',
+      betaMode: getBetaConfig().betaMode,
+      paymentsEnabled: getBetaConfig().paymentsEnabled,
       settlementMode: process.env.SETTLEMENT_MODE || 'MOCK_TEST_MODE',
       settlementProvider: process.env.SETTLEMENT_PROVIDER || 'mock',
       financialJobs: financialJobsStatus(),

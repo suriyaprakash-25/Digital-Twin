@@ -6,6 +6,7 @@ const { getDb } = require('../db');
 const { requireAdmin } = require('../middleware/adminMiddleware');
 const { RECONCILIATION_STATUS, MISMATCH_TYPE } = require('../models/Reconciliation');
 const { reconcilePayment, runBatchReconciliation } = require('../services/reconciliationService');
+const { requirePaymentsEnabled } = require('../config/betaConfig');
 
 const router = express.Router();
 
@@ -169,7 +170,7 @@ router.get('/:id', requireAdmin, async (req, res) => {
  * POST /api/admin/reconciliation/run
  * Trigger manual single or batch reconciliation
  */
-router.post('/run', requireAdmin, async (req, res) => {
+router.post('/run', requirePaymentsEnabled('Payment reconciliation runs are disabled during DrivePortz Free Beta.'), requireAdmin, async (req, res) => {
   const { paymentId, mode = 'recent', hours = 24, limit = 50 } = req.body || {};
   const db = getDb();
   const payments = db.collection('payments');
