@@ -106,9 +106,9 @@ const PartnerTermsModal = ({ isOpen, onClose }) => {
           </section>
 
           <section>
-            <h3 className="text-lg font-bold text-slate-900 mb-3">7. Payments</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-3">7. Payments (Free Beta)</h3>
             <p className="text-slate-600 leading-relaxed mb-3">
-              Payment terms, commissions, and settlement schedules will be communicated separately by DrivePortz and may change with prior notice.
+              During DrivePortz Free Beta, there are no platform commissions, subscription charges, or online payment collections. Customers pay partners directly at the garage. Any future fee or settlement terms will be announced with prior notice after the beta programme.
             </p>
           </section>
 

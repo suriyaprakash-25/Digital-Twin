@@ -40,6 +40,7 @@ const RATE_LIMITS = Object.freeze({
   DISPUTE_MAX: 10,
   SETTLEMENT_MAX: 10,
   FINANCIAL_MUTATION_MAX: 30,
+  RESALE_WAITLIST_MAX: envNumber('RATE_LIMIT_RESALE_WAITLIST_MAX', 10),
 });
 
 const AUTH = Object.freeze({

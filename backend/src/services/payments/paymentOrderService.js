@@ -12,6 +12,7 @@ const { ForbiddenError, NotFoundError, ValidationError, UpstreamError } = requir
 const { PAYMENTS } = require('../../core/constants');
 const { logger } = require('../logger');
 const { getDefaultGateway } = require('./gateways');
+const { assertPaymentsEnabled } = require('../../config/betaConfig');
 const { PAID_STATUSES, OPEN_PAYMENT_STATUSES, idVariants, toObjectId, amountDueOf } = require('./paymentRecords');
 
 const ORDER_ID_PREFIX = 'DP';
@@ -82,6 +83,7 @@ function newGatewayOrderId(target, fallbackId) {
  * @returns {Promise<object>} API response body (shape kept backward compatible with the SPA)
  */
 async function createCheckoutOrder({ db, user, targetId, invoiceId, req }) {
+  assertPaymentsEnabled();
   if (!targetId) throw new ValidationError('Service or Invoice ID is required');
   const payments = db.collection('payments');
 

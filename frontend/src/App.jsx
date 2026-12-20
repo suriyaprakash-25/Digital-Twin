@@ -21,7 +21,6 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const FleetsPage = lazy(() => import('./pages/FleetsPage'));
 const GaragePartnersPage = lazy(() => import('./pages/GaragePartnersPage'));
 const Passport = lazy(() => import('./pages/Passport'));
-const PaymentReturn = lazy(() => import('./pages/PaymentReturn'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
 
@@ -35,9 +34,6 @@ const DiagnosisHistory = lazy(() => import('./pages/DiagnosisHistory'));
 const AddVehicle = lazy(() => import('./pages/AddVehicle'));
 const EditVehicle = lazy(() => import('./pages/EditVehicle'));
 const MyVehicles = lazy(() => import('./pages/MyVehicles'));
-const PaymentHistory = lazy(() => import('./pages/PaymentHistory'));
-const PaymentCenter = lazy(() => import('./pages/PaymentCenter'));
-const MyDisputes = lazy(() => import('./pages/MyDisputes'));
 const AddService = lazy(() => import('./pages/AddService'));
 const ServiceHistory = lazy(() => import('./pages/ServiceHistory'));
 const ResaleReport = lazy(() => import('./pages/ResaleReport'));
@@ -51,12 +47,6 @@ const GaragePortal = lazy(() => import('./pages/GaragePortal'));
 const GarageProfile = lazy(() => import('./pages/GarageProfile'));
 const GarageServices = lazy(() => import('./pages/GarageServices'));
 const GarageServicesHistory = lazy(() => import('./pages/GarageServicesHistory'));
-const GaragePayments = lazy(() => import('./pages/GaragePayments'));
-const GarageEarnings = lazy(() => import('./pages/GarageEarnings'));
-const GarageFinancialCenter = lazy(() => import('./pages/GarageFinancialCenter'));
-const GarageSettlements = lazy(() => import('./pages/GarageSettlements'));
-const GarageReports = lazy(() => import('./pages/GarageReports'));
-const GarageTax = lazy(() => import('./pages/GarageTax'));
 const GarageAvailability = lazy(() => import('./pages/GarageAvailability'));
 const GarageReviewsPage = lazy(() => import('./pages/GarageReviewsPage'));
 
@@ -118,7 +108,7 @@ function App() {
               <Route path="/fleets" element={<FleetsPage />} />
               <Route path="/garage-partners" element={<GaragePartnersPage />} />
               <Route path="/passport/:vehicleId" element={<Passport />} />
-              <Route path="/payment-return" element={<PaymentReturn />} />
+              <Route path="/payment-return" element={<Navigate to="/dashboard" replace />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
 
@@ -165,10 +155,10 @@ function App() {
                 <Route path="/add-vehicle" element={<Gate roles={USER_ONLY}><AddVehicle /></Gate>} />
                 <Route path="/edit-vehicle/:id" element={<Gate roles={USER_ONLY}><EditVehicle /></Gate>} />
                 <Route path="/my-vehicles" element={<Gate roles={USER_ONLY}><MyVehicles /></Gate>} />
-                <Route path="/payment-history" element={<Gate roles={USER_ONLY}><PaymentHistory /></Gate>} />
-                <Route path="/payments" element={<Gate roles={USER_ONLY}><PaymentCenter /></Gate>} />
-                <Route path="/customer/payments" element={<Gate roles={USER_ONLY}><PaymentCenter /></Gate>} />
-                <Route path="/my-disputes" element={<Gate roles={USER_ONLY}><MyDisputes /></Gate>} />
+                <Route path="/payment-history" element={<Gate roles={USER_ONLY}><Navigate to="/user-dashboard" replace /></Gate>} />
+                <Route path="/payments" element={<Gate roles={USER_ONLY}><Navigate to="/user-dashboard" replace /></Gate>} />
+                <Route path="/customer/payments" element={<Gate roles={USER_ONLY}><Navigate to="/user-dashboard" replace /></Gate>} />
+                <Route path="/my-disputes" element={<Gate roles={USER_ONLY}><Navigate to="/user-dashboard" replace /></Gate>} />
                 <Route path="/resale-report/:vehicleId" element={<Gate roles={USER_ONLY}><ResaleReport /></Gate>} />
                 <Route path="/insurance/:vehicleId" element={<Gate roles={USER_ONLY}><Insurance /></Gate>} />
                 <Route path="/transfer/:vehicleId" element={<Gate roles={USER_ONLY}><TransferOwnership /></Gate>} />
@@ -186,12 +176,12 @@ function App() {
                 <Route path="/garage-profile" element={<Gate roles={GARAGE_ONLY}><GarageProfile /></Gate>} />
                 <Route path="/garage-services" element={<Gate roles={GARAGE_ONLY}><GarageServices /></Gate>} />
                 <Route path="/garage-services-history" element={<Gate roles={GARAGE_ONLY}><GarageServicesHistory /></Gate>} />
-                <Route path="/garage/payments" element={<Gate roles={GARAGE_ONLY}><GaragePayments /></Gate>} />
-                <Route path="/garage/earnings" element={<Gate roles={GARAGE_ONLY}><GarageEarnings /></Gate>} />
-                <Route path="/garage/financial-center" element={<Gate roles={GARAGE_ONLY}><GarageFinancialCenter /></Gate>} />
-                <Route path="/garage/settlements" element={<Gate roles={GARAGE_ONLY}><GarageSettlements /></Gate>} />
-                <Route path="/garage/reports" element={<Gate roles={GARAGE_ONLY}><GarageReports /></Gate>} />
-                <Route path="/garage/tax" element={<Gate roles={GARAGE_ONLY}><GarageTax /></Gate>} />
+                <Route path="/garage/payments" element={<Gate roles={GARAGE_ONLY}><Navigate to="/garage-dashboard" replace /></Gate>} />
+                <Route path="/garage/earnings" element={<Gate roles={GARAGE_ONLY}><Navigate to="/garage-dashboard" replace /></Gate>} />
+                <Route path="/garage/financial-center" element={<Gate roles={GARAGE_ONLY}><Navigate to="/garage-dashboard" replace /></Gate>} />
+                <Route path="/garage/settlements" element={<Gate roles={GARAGE_ONLY}><Navigate to="/garage-dashboard" replace /></Gate>} />
+                <Route path="/garage/reports" element={<Gate roles={GARAGE_ONLY}><Navigate to="/garage-dashboard" replace /></Gate>} />
+                <Route path="/garage/tax" element={<Gate roles={GARAGE_ONLY}><Navigate to="/garage-dashboard" replace /></Gate>} />
                 <Route path="/garage-availability" element={<Gate roles={GARAGE_ONLY}><GarageAvailability /></Gate>} />
                 <Route path="/garage/reviews" element={<Gate roles={GARAGE_ONLY}><GarageReviewsPage /></Gate>} />
               </Route>

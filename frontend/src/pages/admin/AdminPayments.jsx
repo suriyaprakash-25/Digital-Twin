@@ -19,6 +19,7 @@ import {
     AlertCircle
 } from 'lucide-react';
 import { apiGet, apiGetPage, getErrorMessage } from '../../utils/api';
+import { BETA_CONFIG } from '../../config/features';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import ErrorState from '../../components/common/ErrorState';
 import { PaymentStatusBadge } from '../../components/common/StatusBadge';
@@ -283,15 +284,17 @@ const AdminPayments = () => {
                                                                 <Receipt className="h-4 w-4" aria-hidden="true" />
                                                             </button>
                                                         )}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setSelectedPaymentForRefund(p)}
-                                                            className="p-1.5 text-slate-600 hover:text-violet-700 hover:bg-violet-50 rounded-lg transition-colors"
-                                                            title="Process Refund"
-                                                            aria-label="Process Refund"
-                                                        >
-                                                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                                                        </button>
+                                                        {BETA_CONFIG.onlinePaymentsEnabled && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setSelectedPaymentForRefund(p)}
+                                                                className="p-1.5 text-slate-600 hover:text-violet-700 hover:bg-violet-50 rounded-lg transition-colors"
+                                                                title="Process Refund"
+                                                                aria-label="Process Refund"
+                                                            >
+                                                                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                                                            </button>
+                                                        )}
                                                     </>
                                                 )}
                                             </div>

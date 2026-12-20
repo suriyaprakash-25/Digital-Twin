@@ -7,6 +7,7 @@ const express = require('express');
 const cors = require('cors');
 
 const { loadConfig } = require('./src/config');
+const { publicBetaSnapshot } = require('./src/config/betaConfig');
 const { connectToMongo, getMongoStatus, getDb, closeMongo } = require('./src/db');
 const { initFirebase, getFirebaseInitError } = require('./src/firebase');
 const { createCorsPolicy } = require('./src/security/corsPolicy');
@@ -86,6 +87,7 @@ const INDEX_INITIALISERS = [
   require('./src/models/SettlementSchedule').ensureSettlementOperationIndexes,
   require('./src/models/ComplianceAndRisk').ensureComplianceAndRiskIndexes,
   require('./src/models/PaymentWebhookEvent').ensureWebhookEventIndexes,
+  require('./src/models/ResaleWaitlist').ensureResaleWaitlistIndexes,
   require('./src/models/CoreIndexes').ensureCoreIndexes,
   require('./src/services/garages').ensureGarageIndexes,
   require('./src/services/ownership').ensureOwnershipIndexes,
@@ -164,7 +166,7 @@ function buildApp() {
       pingOk = false;
     }
     const ok = status.connected && pingOk;
-    const body = { ok, mongo: { connected: status.connected, pingOk }, dependencies: breakerSnapshots() };
+    const body = { ok, mongo: { connected: status.connected, pingOk }, beta: publicBetaSnapshot(), dependencies: breakerSnapshots() };
     if (!isProduction) {
       body.mongo.dbName = status.dbName;
       body.mongo.lastError = status.lastError;

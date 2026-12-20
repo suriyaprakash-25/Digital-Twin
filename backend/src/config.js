@@ -1,6 +1,7 @@
 const path = require('path');
 const dotenv = require('dotenv');
 const { validateEnvironment } = require('./config/envValidator');
+const { getBetaConfig } = require('./config/betaConfig');
 
 function loadConfig() {
   // Always load the backend .env (so starting the server from repo root still works)
@@ -66,6 +67,7 @@ function loadConfig() {
       processingHours: Number(process.env.SETTLEMENT_PROCESSING_SLA_HOURS || 48),
       failureHours: Number(process.env.SETTLEMENT_FAILURE_SLA_HOURS || 12)
     },
+    beta: getBetaConfig(process.env),
     validation
   };
 }

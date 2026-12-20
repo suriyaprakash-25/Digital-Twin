@@ -1,0 +1,346 @@
+process.env.JWT_SECRET_KEY = process.env.JWT_SECRET_KEY || 'test-beta-jwt-secret-key-at-least-32-chars';
+process.env.NODE_ENV = 'development';
+process.env.EMAIL_PROVIDER = 'mock';
+
+const assert = require('assert');
+const http = require('http');
+const jwt = require('jsonwebtoken');
+
+const { getBetaConfig, publicBetaSnapshot, assertPaymentsEnabled, assertSettlementsEnabled } = require('./src/config/betaConfig');
+const { validateEnvironment } = require('./src/config/envValidator');
+const { createCheckoutOrder } = require('./src/services/payments/paymentOrderService');
+const { capturePayment } = require('./src/services/payments/paymentCaptureService');
+const { initiateRefund } = require('./src/services/payments/refundService');
+const { createServiceCompletionService } = require('./src/services/serviceRecords/serviceCompletionService');
+const { createServiceRecordService } = require('./src/services/serviceRecords/serviceRecordService');
+const { createInvoiceCommandService } = require('./src/services/invoices/invoiceCommandService');
+const { calculateVehicleHealth } = require('./src/routes/health');
+const { validateWaitlistInput, createResaleWaitlistService, WAITLIST_SUCCESS_MESSAGE } = require('./src/models/ResaleWaitlist');
+const { app } = require('./server');
+
+function makeToken(payload) {
+  return jwt.sign(payload, process.env.JWT_SECRET_KEY, { expiresIn: '1h' });
+}
+
+async function request(baseUrl, method, path, { token, body, headers = {} } = {}) {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { json = { raw: text }; }
+  return { status: res.status, json };
+}
+
+async function runTests() {
+  let passed = 0;
+  const check = async (name, fn) => {
+    await fn();
+    console.log(`  ✅ PASS: ${name}`);
+    passed += 1;
+  };
+
+  console.log('🧪 Running DrivePortz Free Beta Backend Verification Suite...');
+
+  await check('BETA_CONFIG defaults to Free Beta with all payments disabled', async () => {
+    const cfg = getBetaConfig({});
+    assert.strictEqual(cfg.betaMode, true);
+    assert.strictEqual(cfg.paymentsEnabled, false);
+    assert.strictEqual(cfg.onlinePaymentsEnabled, false);
+    assert.strictEqual(cfg.qrPaymentsEnabled, false);
+    assert.strictEqual(cfg.subscriptionsEnabled, false);
+    assert.strictEqual(cfg.settlementsEnabled, false);
+    assert.strictEqual(cfg.commissionsEnabled, false);
+    assert.strictEqual(cfg.garageBookingsEnabled, true);
+    assert.strictEqual(cfg.resaleWaitlistEnabled, true);
+    assert.strictEqual(publicBetaSnapshot({}).messages.footer, 'Beta: All features free.');
+  });
+
+  await check('assertPaymentsEnabled & assertSettlementsEnabled throw 403 in Free Beta', async () => {
+    assert.throws(() => assertPaymentsEnabled(), (err) => err.status === 403 && err.code === 'PAYMENTS_DISABLED_IN_BETA');
+    assert.throws(() => assertSettlementsEnabled(), (err) => err.status === 403 && err.code === 'SETTLEMENTS_DISABLED_IN_BETA');
+  });
+
+  await check('envValidator allows production deployment without Cashfree keys during Free Beta', async () => {
+    const res = validateEnvironment({
+      NODE_ENV: 'production',
+      JWT_SECRET_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/digital_twin',
+      FRONTEND_URL: 'https://www.driveportz.com',
+    });
+    assert.strictEqual(res.valid, true, `Unexpected errors: ${res.errors.join(', ')}`);
+    assert.strictEqual(res.betaMode, true);
+    assert.strictEqual(res.paymentsEnabled, false);
+  });
+
+  await check('paymentOrderService, paymentCaptureService, and refundService fail closed in Free Beta', async () => {
+    await assert.rejects(() => createCheckoutOrder({ db: {}, user: { id: 'u1' }, targetId: 's1' }), (e) => e.status === 403);
+    await assert.rejects(() => capturePayment({ db: {}, payment: {}, gatewayPaymentId: 'p1', method: 'UPI', orderId: 'o1', source: 'VERIFY' }), (e) => e.status === 403);
+    await assert.rejects(() => initiateRefund({ db: {}, payment: { _id: 'p1', status: 'CAPTURED', amount: 100 }, amount: 50, reason: 'test', actor: { id: 'a1', role: 'ADMIN' } }), (e) => e.status === 403);
+  });
+
+  await check('serviceCompletionService records costs without creating payment doc or PAID/UNPAID status', async () => {
+    let paymentUpserted = false;
+    let savedService = null;
+    let savedInvoice = null;
+    let notified = null;
+    const repos = {
+      bookings: {
+        findById: async () => null,
+        markCompleted: async () => true,
+      },
+      garages: {
+        findOne: async () => ({ _id: 'g1', ownerUserId: 'garage-user-1', name: 'Apex Auto', stateCode: 'KA' }),
+      },
+      vehicles: {
+        findById: async () => ({ _id: '507f1f77bcf86cd799439011', ownerId: 'owner-1', vehicleNumber: 'KA01AB1234', brand: 'Tata', model: 'Nexon', currentOdometerKm: 10000 }),
+        raiseOdometer: async () => {},
+      },
+      users: {
+        findOne: async () => ({ _id: 'owner-1', name: 'Ravi' }),
+      },
+      serviceRecords: {
+        findById: async () => null,
+        insertRecord: async (doc) => { savedService = doc; },
+        upsertInvoice: async (_num, doc) => { savedInvoice = doc; },
+      },
+      payments: {
+        updateOne: async () => { paymentUpserted = true; },
+      },
+    };
+    const svc = createServiceCompletionService({
+      repos,
+      resolveGarageIds: async () => ['g1'],
+      createTaxSnapshot: async ({ amountPaise }) => ({
+        totalTaxAmount: Math.round(amountPaise * 0.18) / 100,
+        totalTaxPaise: Math.round(amountPaise * 0.18),
+        cgstAmount: Math.round(amountPaise * 0.09) / 100,
+        sgstAmount: Math.round(amountPaise * 0.09) / 100,
+      }),
+      nextInvoiceNumber: async () => 'DP-INV-2026-0001',
+      logAudit: async () => {},
+      notifyUser: async (_uid, msg) => { notified = msg; },
+    });
+
+    const result = await svc.completeService({
+      user: { id: 'garage-user-1', role: 'GARAGE' },
+      input: {
+        vehicleId: '507f1f77bcf86cd799439011',
+        odometer: 12500,
+        parts: [{ name: 'Oil Filter', quantity: 1, unitPrice: 500 }],
+        labour: [{ description: 'Periodic Check', rate: 500 }],
+      },
+    });
+
+    assert.strictEqual(paymentUpserted, false, 'Must NOT create payment record during Free Beta');
+    assert.strictEqual(result.paymentStatus, 'DIRECT_AT_GARAGE');
+    assert.strictEqual(result.onlinePaymentsEnabled, false);
+    assert.strictEqual(result.grandTotal, 1180);
+    assert.strictEqual(savedService.paymentStatus, 'DIRECT_AT_GARAGE');
+    assert.strictEqual(savedInvoice.status, 'FINALIZED');
+    assert.strictEqual(savedInvoice.paymentStatus, 'DIRECT_AT_GARAGE');
+    assert.ok(notified && notified.body.includes('pay the garage directly'));
+  });
+
+  await check('invoiceCommandService finalize sets DIRECT_AT_GARAGE instead of UNPAID in Free Beta', async () => {
+    let writtenSet = null;
+    const repos = {
+      serviceRecords: {
+        findActive: async () => ({
+          _id: 'svc-1',
+          createdBy: 'garage-user-1',
+          partsReplaced: [{ name: 'Pad', quantity: 1, unitPrice: 1000 }],
+          laborCharges: [],
+          additionalCharges: [],
+          taxSnapshot: { cgstRate: 9, sgstRate: 9, igstRate: 0 },
+        }),
+        claimInvoiceNumber: async () => true,
+        updateOpenInvoice: async (_id, { set }) => { writtenSet = set; return true; },
+        releaseInvoiceNumberClaim: async () => {},
+      },
+      invoices: { syncFromService: async () => {} },
+    };
+    const cmd = createInvoiceCommandService({
+      repos,
+      hasOpenPayment: async () => false,
+      nextInvoiceNumber: async () => 'DP-INV-2026-0002',
+    });
+    await cmd.finalize({ id: 'garage-user-1', role: 'GARAGE' }, 'svc-1', {});
+    assert.strictEqual(writtenSet.paymentStatus, 'DIRECT_AT_GARAGE');
+    assert.strictEqual(writtenSet.invoiceStatus, 'FINALIZED');
+  });
+
+  await check('customers cannot mark their own service odometer readings as garage-verified', async () => {
+    let inserted = null;
+    const svc = createServiceRecordService({
+      repos: {
+        vehicles: {
+          findActiveById: async () => ({ _id: '507f1f77bcf86cd799439011', ownerId: 'u1', currentOdometerKm: 10000 }),
+          raiseOdometer: async () => {},
+        },
+        serviceRecords: {
+          findOdometerBaseline: async () => ({ odometerKm: 10000 }),
+          insertRecord: async (doc) => { inserted = doc; return { insertedId: 's1' }; },
+        },
+      },
+      accessPolicy: {
+        isOwner: (u, v) => String(u.id) === String(v.ownerId),
+        garageHasRelationship: async () => false,
+        canAccessVehicle: async () => true,
+      },
+    });
+    await svc.addRecord(
+      { id: 'u1', role: 'USER' },
+      {
+        vehicleId: '507f1f77bcf86cd799439011',
+        serviceDate: '2026-12-20',
+        odometerKm: 12000,
+        serviceCategory: 'Periodic Maintenance',
+        serviceType: 'Oil Change',
+        verifiedService: true,
+        verificationStatus: 'Verified',
+      }
+    );
+    assert.strictEqual(inserted.verifiedService, false);
+    assert.strictEqual(inserted.verificationStatus, 'Pending');
+    assert.strictEqual(inserted.submittedOdometerKm, 12000);
+    assert.strictEqual(inserted.verifiedOdometerKm, null);
+  });
+
+  await check('Vehicle IQ Score exposes trust indicators, missing info, and non-diagnosis disclaimer', async () => {
+    const iq = calculateVehicleHealth(
+      { insuranceExpiry: '2099-01-01' },
+      [{ verifiedService: true, serviceDate: new Date().toISOString().split('T')[0], serviceCategory: 'Periodic Maintenance' }]
+    );
+    assert.strictEqual(iq.healthScore, 85);
+    assert.strictEqual(iq.verifiedServiceCount, 1);
+    assert.ok(iq.trustIndicators.includes('Active insurance policy'));
+    assert.ok(iq.missingInfo.includes('At least 2 service records'));
+    assert.ok(iq.disclaimer.includes('not a mechanical diagnosis'));
+  });
+
+  await check('Resale Waitlist normalizes, validates, deduplicates, and associates authenticated users', async () => {
+    assert.throws(() => validateWaitlistInput({ name: 'A', email: 'bad', phone: '123' }), (e) => e.status === 400);
+    const rows = [];
+    const fakeDb = {
+      collection: () => ({
+        findOne: async ({ email, vehicleId }) => rows.find((r) => r.email === email && r.vehicleId === vehicleId) || null,
+        insertOne: async (doc) => {
+          const item = { _id: `w${rows.length + 1}`, ...doc };
+          rows.push(item);
+          return { insertedId: item._id };
+        },
+        find: (q) => ({
+          sort: () => ({
+            limit: () => ({ toArray: async () => rows.filter((r) => !q.userId || r.userId === q.userId) }),
+            skip: () => ({ limit: () => ({ toArray: async () => rows }) }),
+          }),
+        }),
+        countDocuments: async () => rows.length,
+      }),
+    };
+    const svc = createResaleWaitlistService({ db: fakeDb });
+    const first = await svc.joinWaitlist({
+      user: { id: 'u1' },
+      input: { name: 'Ravi Kumar', email: '  RAVI@Example.com ', phone: '98765 43210', vehicleId: 'v1' },
+    });
+    assert.strictEqual(first.alreadyJoined, false);
+    assert.strictEqual(first.message, WAITLIST_SUCCESS_MESSAGE);
+    assert.strictEqual(first.entry.email, 'ravi@example.com');
+    assert.strictEqual(first.entry.phone, '+919876543210');
+    assert.strictEqual(first.entry.userId, 'u1');
+
+    const dupe = await svc.joinWaitlist({
+      user: { id: 'u1' },
+      input: { name: 'Ravi Kumar', email: 'ravi@example.com', phone: '+919876543210', vehicleId: 'v1' },
+    });
+    assert.strictEqual(dupe.alreadyJoined, true);
+    assert.strictEqual(rows.length, 1);
+
+    const mine = await svc.listForUser({ id: 'u1' });
+    assert.strictEqual(mine.length, 1);
+  });
+
+  // HTTP route lock checks against Express app (no DB needed because beta guard triggers first)
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const userToken = makeToken({ id: 'u1', role: 'USER' });
+  const garageToken = makeToken({ id: 'g1', role: 'GARAGE' });
+  const adminToken = makeToken({ id: 'a1', role: 'ADMIN', adminRole: 'SUPER_ADMIN' });
+
+  try {
+    const blockedCases = [
+      ['POST', '/api/payments/create-order', { token: userToken, body: { serviceId: 's1' } }],
+      ['POST', '/api/payments/verify', { token: userToken, body: { cfOrderId: 'DP_123' } }],
+      ['POST', '/api/payments/p1/refund', { token: adminToken, body: { amount: 100 } }],
+      ['POST', '/api/payments/cashfree-webhook', { body: { type: 'PAYMENT_SUCCESS_WEBHOOK' } }],
+      ['POST', '/api/garage/settlements/request', { token: garageToken, body: { amount: 1000 } }],
+      ['PUT', '/api/garage/payout-profile', { token: garageToken, body: { accountHolderName: 'Test' } }],
+      ['POST', '/api/admin/settlements/s1/approve', { token: adminToken, body: { confirmation: true } }],
+      ['POST', '/api/admin/settlements/s1/process', { token: adminToken, body: {} }],
+      ['POST', '/api/disputes', { token: userToken, body: { paymentId: 'p1', description: 'test' } }],
+      ['POST', '/api/admin/reconciliation/run', { token: adminToken, body: {} }],
+    ];
+
+    for (const [method, path, opts] of blockedCases) {
+      await check(`${method} ${path} returns 403 disabled-in-beta`, async () => {
+        const res = await request(baseUrl, method, path, opts);
+        assert.strictEqual(res.status, 403, `Expected 403 for ${method} ${path}, got ${res.status}: ${JSON.stringify(res.json)}`);
+        assert.strictEqual(res.json.success, false);
+        assert.ok(['PAYMENTS_DISABLED_IN_BETA', 'SETTLEMENTS_DISABLED_IN_BETA'].includes(res.json.code));
+      });
+    }
+
+    await check('GET /api/admin/resale-waitlist requires authentication (401 without session)', async () => {
+      const res = await request(baseUrl, 'GET', '/api/admin/resale-waitlist');
+      assert.strictEqual(res.status, 401);
+    });
+
+    await check('GET /api/resale/waitlist/mine requires authentication (401 without session)', async () => {
+      const res = await request(baseUrl, 'GET', '/api/resale/waitlist/mine');
+      assert.strictEqual(res.status, 401);
+    });
+
+    await check('POST /api/resale/waitlist returns 400 on invalid input even before DB access and applies rate limiter', async () => {
+      const res = await request(baseUrl, 'POST', '/api/resale/waitlist', {
+        body: { name: 'R', email: 'not-an-email', phone: '123' },
+      });
+      assert.strictEqual(res.status, 400, `Expected 400, got ${res.status}: ${JSON.stringify(res.json)}`);
+      assert.strictEqual(res.json.success, false);
+      assert.strictEqual(res.json.code, 'VALIDATION_ERROR');
+    });
+
+    await check('GET /api/health/live reports UP', async () => {
+      const res = await request(baseUrl, 'GET', '/api/health/live');
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.json.status, 'UP');
+    });
+
+    await check('Static DIP: zero route files in backend/src/routes/ call getDb() directly', async () => {
+      const fs = require('fs');
+      const path = require('path');
+      const routesDir = path.join(__dirname, 'src/routes');
+      const directDbRoutes = fs.readdirSync(routesDir)
+        .filter((f) => f.endsWith('.js'))
+        .filter((f) => /\bgetDb\(/.test(fs.readFileSync(path.join(routesDir, f), 'utf8')));
+      assert.deepStrictEqual(directDbRoutes, [], `Direct getDb() calls found in routes: ${directDbRoutes.join(', ')}`);
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+
+  console.log(`\n✅ Free Beta backend suite passed (${passed} checks).`);
+}
+
+runTests().catch((err) => {
+  console.error('❌ Free Beta backend suite failed:', err);
+  process.exit(1);
+});

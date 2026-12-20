@@ -50,6 +50,14 @@ class GarageServiceRepository extends BaseRepository {
     const result = await this.updateOne({ _id: serviceId, garageId }, { $set: { isArchived: true, isActive: false, updatedAt: now } });
     return result.matchedCount;
   }
+
+  listAllForGarage(garageId) {
+    return this.find({ garageId });
+  }
+
+  listActiveForGarageIds(garageIds) {
+    return this.find({ garageId: { $in: garageIds }, isActive: { $ne: false } }, { sort: { createdAt: -1 } });
+  }
 }
 
 async function ensureGarageServiceIndexes(db) {

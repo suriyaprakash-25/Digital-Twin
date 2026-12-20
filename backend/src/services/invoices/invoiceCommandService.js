@@ -15,6 +15,7 @@ const { asString } = require('../../core/text');
 const { MSG, ERROR_CODES, INVOICE_STATUS, SERVICE_PAYMENT_STATUS, LOCKED_PAYMENT_STATUSES, FINALIZE, LIMITS } = require('./constants');
 const { calculateInvoiceTotals, toStoredTotals, toInvoiceDocTotals } = require('./invoiceTotals');
 const { toDraftUpdateView } = require('./invoicePresenters');
+const { getBetaConfig } = require('../../config/betaConfig');
 
 const isLocked = (service) => LOCKED_PAYMENT_STATUSES.includes(service.paymentStatus);
 const isCancelled = (service) => service.invoiceStatus === INVOICE_STATUS.CANCELLED;
@@ -79,10 +80,12 @@ function createInvoiceCommandService({ repos, hasOpenPayment, nextInvoiceNumber,
 
     try {
       if (claimToken) invoiceNumber = await nextInvoiceNumber();
+      const { onlinePaymentsEnabled } = getBetaConfig();
+      const fallbackPaymentStatus = onlinePaymentsEnabled ? SERVICE_PAYMENT_STATUS.UNPAID : SERVICE_PAYMENT_STATUS.DIRECT_AT_GARAGE;
       const set = {
         invoiceNumber,
         invoiceStatus: INVOICE_STATUS.FINALIZED,
-        paymentStatus: service.paymentStatus || SERVICE_PAYMENT_STATUS.UNPAID,
+        paymentStatus: service.paymentStatus || fallbackPaymentStatus,
         ...toStoredTotals(totals),
         invoiceFinalizedAt: at,
         updatedAt: at,

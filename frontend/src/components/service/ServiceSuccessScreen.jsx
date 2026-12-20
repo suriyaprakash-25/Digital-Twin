@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Car, CheckCircle2, FileText, IndianRupee } from 'lucide-react';
+import { BETA_MESSAGES } from '../../config/features';
 import InvoiceModal from '../invoice/InvoiceModal';
 import MediaManager from '../MediaManager';
 
@@ -35,13 +36,13 @@ const ServiceSuccessScreen = ({ successResult, prefilledData, serviceType, compl
         <p className="text-slate-500 text-sm md:text-base mt-2 max-w-lg mx-auto font-medium">
           {isLogOnly
             ? 'The service details have been securely logged to the vehicle history.'
-            : 'The customer has been notified and the authoritative GST tax invoice has been generated.'}
+            : `The customer has been notified and the service summary has been generated. ${BETA_MESSAGES.invoiceNotice}`}
         </p>
 
         {/* Key Summary Cards */}
         {!isLogOnly && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-8 text-left">
-            <SummaryCard label="Invoice Number" footer={<div className="text-xs text-teal-600 font-semibold mt-1">Tax Compliant</div>}>
+            <SummaryCard label="Summary Reference" footer={<div className="text-xs text-teal-600 font-semibold mt-1">Recorded Service Bill</div>}>
               <div className="text-base font-extrabold text-slate-900 mt-1 font-mono">{successResult.invoiceNumber}</div>
             </SummaryCard>
 
@@ -51,10 +52,9 @@ const ServiceSuccessScreen = ({ successResult, prefilledData, serviceType, compl
               </div>
             </SummaryCard>
 
-            <SummaryCard label="Payment Status">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-xs font-extrabold mt-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" aria-hidden="true"></span>
-                Awaiting Customer Payment
+            <SummaryCard label="Collection Mode">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded-lg text-xs font-extrabold mt-1.5">
+                Pay Directly at Garage
               </div>
             </SummaryCard>
           </div>
@@ -102,7 +102,7 @@ const ServiceSuccessScreen = ({ successResult, prefilledData, serviceType, compl
               onClick={() => setShowInvoiceModal(true)}
               className="w-full sm:w-auto px-6 py-3.5 bg-teal-600 text-white font-bold rounded-xl hover:bg-teal-700 shadow-lg shadow-teal-600/20 transition-all flex items-center justify-center gap-2 text-sm cursor-pointer"
             >
-              <FileText className="h-4 w-4" aria-hidden="true" /> View Generated Invoice
+              <FileText className="h-4 w-4" aria-hidden="true" /> View Service Bill / Summary
             </button>
           )}
           <button

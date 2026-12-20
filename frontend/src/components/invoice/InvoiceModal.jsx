@@ -17,9 +17,9 @@ import {
   Download,
   AlertCircle
 } from 'lucide-react';
-import PaymentButton from '../payment/PaymentButton';
+import { BETA_MESSAGES } from '../../config/features';
 
-const InvoiceModal = ({ isOpen, onClose, serviceId, initialInvoiceData = null, onPaymentSuccess, onViewReceipt }) => {
+const InvoiceModal = ({ isOpen, onClose, serviceId, initialInvoiceData = null, onViewReceipt }) => {
   const [invoice, setInvoice] = useState(initialInvoiceData);
   const [loading, setLoading] = useState(!initialInvoiceData);
   const [error, setError] = useState('');
@@ -324,9 +324,9 @@ const InvoiceModal = ({ isOpen, onClose, serviceId, initialInvoiceData = null, o
         {/* Modal Footer / Actions */}
         {invoice && (
           <div className="p-4 md:p-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <ShieldCheck className="h-4 w-4 text-teal-600" />
-              <span>Cashfree Secured Digital Payment</span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <ShieldCheck className="h-4 w-4 text-teal-600 shrink-0" />
+              <span>{BETA_MESSAGES.invoiceNotice}</span>
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -348,20 +348,9 @@ const InvoiceModal = ({ isOpen, onClose, serviceId, initialInvoiceData = null, o
                   </span>
                 </>
               ) : (
-                <PaymentButton
-                  service={invoice}
-                  vehicle={invoice.vehicle}
-                  onPaymentSuccess={(payment) => {
-                    setInvoice((prev) => ({
-                      ...prev,
-                      paymentStatus: 'PAID',
-                      paidAt: payment.paidAt,
-                      paymentId: payment.paymentId
-                    }));
-                    if (onPaymentSuccess) onPaymentSuccess(payment);
-                  }}
-                  className="w-full sm:w-auto px-6 py-2.5 text-sm"
-                />
+                <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200">
+                  Pay Garage Directly
+                </span>
               )}
             </div>
           </div>

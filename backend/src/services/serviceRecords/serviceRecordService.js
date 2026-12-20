@@ -73,8 +73,14 @@ function createServiceRecordService({ repos, accessPolicy, now = () => new Date(
     const partsReplaced = Array.isArray(data.partsReplaced) ? data.partsReplaced : [];
     const { laborCost, totalCost } = legacyRecordCost(partsReplaced, data.laborCost);
 
+    const createdAt = now();
     const record = {
       ...input,
+      submittedOdometerKm: input.odometerKm,
+      verifiedOdometerKm: null,
+      verifiedGarageId: verification.verifiedService ? String(user.id) : null,
+      verifiedAt: verification.verifiedService ? createdAt : null,
+      verificationHistory: [],
       partsReplaced,
       laborCost,
       totalCost,
@@ -94,7 +100,7 @@ function createServiceRecordService({ repos, accessPolicy, now = () => new Date(
       verificationStatus: verification.verificationStatus,
       requiresOwnerConfirmation: verification.requiresOwnerConfirmation,
       isArchived: false,
-      createdAt: now(),
+      createdAt,
     };
 
     const result = await repos.serviceRecords.insertRecord(record);

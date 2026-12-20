@@ -95,4 +95,46 @@ function toVehicleLookupView(v) {
   return { id: String(v._id), vehicleNumber: v.vehicleNumber, brand: v.brand, model: v.model, variant: v.variant, fuelType: v.fuelType, year: v.manufacturingYear || v.year, lookupOnly: true };
 }
 
-module.exports = { canAccessVehicle, garageRelatedVehicleIds, garageHasRelationship, toVehicleView, toVehicleLookupView, isOwner };
+function createVehicleAccessPolicy(repos) {
+  async function garageVehicleIds(garageUserId) {
+    const garageIds = await repos.garages.resolveAllIds(garageUserId);
+    const [bookingIds, serviceIds] = await Promise.all([
+      repos.bookings.distinctVehicleIdsForGarage(garageIds),
+      repos.serviceRecords.distinctVehicleIdsForGarage(garageIds, CONFIRMED_SERVICE),
+    ]);
+    return [...new Set([...bookingIds, ...serviceIds].filter(Boolean).map(String))];
+  }
+
+  async function hasGarageRelationship(garageUserId, vehicleId) {
+    const garageIds = await repos.garages.resolveAllIds(garageUserId);
+    const [booking, service] = await Promise.all([
+      repos.bookings.hasForGarageAndVehicle(garageIds, vehicleId),
+      repos.serviceRecords.hasForGarageAndVehicle(garageIds, vehicleId, CONFIRMED_SERVICE),
+    ]);
+    return Boolean(booking || service);
+  }
+
+  async function canAccess(user, vehicle) {
+    if (!user || !vehicle) return false;
+    if (user.role === ROLES.ADMIN || isOwner(user, vehicle)) return true;
+    if (user.role === ROLES.GARAGE) return hasGarageRelationship(user.id, vehicle._id);
+    return false;
+  }
+
+  return {
+    garageRelatedVehicleIds: garageVehicleIds,
+    garageHasRelationship: hasGarageRelationship,
+    canAccessVehicle: canAccess,
+    isOwner,
+  };
+}
+
+module.exports = {
+  canAccessVehicle,
+  garageRelatedVehicleIds,
+  garageHasRelationship,
+  createVehicleAccessPolicy,
+  toVehicleView,
+  toVehicleLookupView,
+  isOwner,
+};

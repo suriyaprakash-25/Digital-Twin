@@ -207,15 +207,17 @@ async function serviceUnitTests() {
   const garageUser = { id: 'g1', role: 'GARAGE' };
   const body = { bookingId: String(booking._id), parts: [{ partName: 'Oil', quantity: 2, unitPrice: 500 }], labour: [{ description: 'L', quantity: 1, rate: 1000 }], discount: 100 };
 
-  await test('completeService: happy path claims booking, writes service/invoice/payment, audits and notifies', async () => {
+  await test('completeService: happy path claims booking, writes service/invoice without online payment in Free Beta, audits and notifies', async () => {
     const repos = fakeRepos({ booking, vehicle, garage, customer: { name: 'Owner' } });
     const { svc, audits, notes } = completion(repos);
     const result = await svc.completeService({ user: garageUser, input: body });
     assert.strictEqual(result.invoiceNumber, 'DP-INV-TEST-1');
     assert.strictEqual(result.subtotal, 2000);
     assert.strictEqual(result.grandTotalPaise, 190000 + 34200);
+    assert.strictEqual(result.paymentStatus, 'DIRECT_AT_GARAGE');
+    assert.strictEqual(result.onlinePaymentsEnabled, false);
     const names = repos.calls.map((c) => c[0]);
-    assert.deepStrictEqual(names.filter((n) => ['markCompleted', 'insertRecord', 'upsertInvoice', 'paymentUpsert'].includes(n)), ['markCompleted', 'insertRecord', 'upsertInvoice', 'paymentUpsert']);
+    assert.deepStrictEqual(names.filter((n) => ['markCompleted', 'insertRecord', 'upsertInvoice', 'paymentUpsert'].includes(n)), ['markCompleted', 'insertRecord', 'upsertInvoice']);
     const inserted = repos.calls.find((c) => c[0] === 'insertRecord')[1];
     assert.strictEqual(String(inserted._id), result.serviceId);
     assert.strictEqual(inserted.garageId, String(garage._id));
@@ -412,10 +414,11 @@ async function httpTests() {
       assert.strictEqual(r.json.tax, 432.18);
       assert.strictEqual(r.json.grandTotal, 2833.18);
       assert.strictEqual(r.json.grandTotalPaise, 283318);
-      assert.strictEqual(r.json.paymentStatus, 'UNPAID');
+      assert.strictEqual(r.json.paymentStatus, 'DIRECT_AT_GARAGE');
+      assert.strictEqual(r.json.onlinePaymentsEnabled, false);
       assert.strictEqual(r.json.status, 'COMPLETED');
       assert.strictEqual(r.json.taxSnapshot.cgstPaise, 21609);
-      assert.deepStrictEqual(Object.keys(r.json).sort(), ['grandTotal', 'grandTotalPaise', 'invoiceNumber', 'message', 'paymentStatus', 'serviceId', 'status', 'subtotal', 'success', 'tax', 'taxSnapshot'].sort());
+      assert.deepStrictEqual(Object.keys(r.json).sort(), ['grandTotal', 'grandTotalPaise', 'invoiceNumber', 'message', 'onlinePaymentsEnabled', 'paymentStatus', 'serviceId', 'status', 'subtotal', 'success', 'tax', 'taxSnapshot'].sort());
 
       const invoice = await db.collection('invoices').findOne({ invoiceNumber: r.json.invoiceNumber });
       assert.strictEqual(invoice.grandTotalPaise, 283318);
@@ -423,9 +426,7 @@ async function httpTests() {
       assert.strictEqual(invoice.garageId, String(garageA._id));
       assert.strictEqual(invoice.customerId, String(owner._id));
       const payment = await db.collection('payments').findOne({ invoiceNumber: r.json.invoiceNumber });
-      assert.strictEqual(payment.amountPaise, 283318);
-      assert.strictEqual(payment.status, 'PENDING');
-      assert.strictEqual(payment.serviceId, r.json.serviceId);
+      assert.strictEqual(payment, null, 'Free Beta must not create a payment collection document');
       const svc = await db.collection('services').findOne({ _id: new ObjectId(r.json.serviceId) });
       assert.strictEqual(svc.status, 'COMPLETED');
       assert.strictEqual(svc.createdBy, String(garageUserA._id));
@@ -450,7 +451,7 @@ async function httpTests() {
       assert.strictEqual(byId.status, 200);
       assert.strictEqual(byId.json.invoiceNumber, firstCompletion.invoiceNumber);
       assert.strictEqual(await db.collection('invoices').countDocuments({ bookingId: String(booking._id) }), 1, 'one invoice per booking');
-      assert.strictEqual(await db.collection('payments').countDocuments({ serviceId: firstCompletion.serviceId }), 1);
+      assert.strictEqual(await db.collection('payments').countDocuments({ serviceId: firstCompletion.serviceId }), 0, 'Free Beta must not create payment records');
     });
 
     await test('Concurrent completions of one booking issue exactly one invoice', async () => {

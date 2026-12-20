@@ -379,7 +379,8 @@ async function httpTests() {
     await test('Public passport (anonymous): forbidden fields absent, no secret value anywhere, walk-in excluded', async () => {
       const r = await call('GET', `/api/passport/${car._id}`);
       assert.strictEqual(r.status, 200);
-      assert.deepStrictEqual(Object.keys(r.json).sort(), ['healthScore', 'owner', 'ownershipHistory', 'partsReplaced', 'services', 'vehicle', 'vehiclePhotos']);
+      assert.deepStrictEqual(Object.keys(r.json).sort(), ['healthScore', 'owner', 'ownershipHistory', 'partsReplaced', 'services', 'vehicle', 'vehicleIQ', 'vehiclePhotos']);
+      assert.strictEqual(typeof r.json.vehicleIQ.disclaimer, 'string');
       assert.deepStrictEqual(forbidden(collectKeys(r.json)).map((k) => k.path), []);
       const raw = r.buf.toString('utf8');
       for (const secret of [seller.email, seller.phone, SECRETS.chassis, SECRETS.chassis.slice(0, 5), SECRETS.engine, SECRETS.rc, SECRETS.ins, SECRETS.storageKey, String(seller._id), '650000']) {

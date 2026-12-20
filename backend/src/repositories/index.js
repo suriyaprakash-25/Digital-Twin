@@ -22,6 +22,8 @@ const { OwnershipHistoryRepository } = require('./OwnershipHistoryRepository');
 const { InsuranceRepository } = require('./InsuranceRepository');
 const { MediaRepository } = require('./MediaRepository');
 const { DiagnosisRepository } = require('./DiagnosisRepository');
+const { ResaleWaitlistRepository } = require('./ResaleWaitlistRepository');
+const { FinancialGovernanceRepository } = require('./FinancialGovernanceRepository');
 
 function createRepositories(db = getDb()) {
   return {
@@ -44,6 +46,8 @@ function createRepositories(db = getDb()) {
     insurance: new InsuranceRepository(db),
     media: new MediaRepository(db),
     diagnoses: new DiagnosisRepository(db),
+    resaleWaitlist: new ResaleWaitlistRepository(db),
+    financialGovernance: new FinancialGovernanceRepository(db),
   };
 }
 

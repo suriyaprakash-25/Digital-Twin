@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Sidebar from './Sidebar';
 import SkipLink from './common/SkipLink';
 import PageLoader from './common/PageLoader';
+import BetaBanner, { BetaFooterNote } from './common/BetaBanner';
 import { useAuth } from '../context/authContextCore';
 import { Menu, LogOut } from 'lucide-react';
 import Copilot from './copilot/Copilot';
@@ -49,6 +50,9 @@ const MainLayout = () => {
                 <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-teal-50 rounded-full blur-[100px] opacity-60 pointer-events-none transform translate-x-1/2 -translate-y-1/2" />
                 <div className="absolute bottom-0 left-10 w-[400px] h-[400px] bg-teal-50 rounded-full blur-[100px] opacity-60 pointer-events-none transform -translate-y-1/2" />
 
+                {/* Global Free Beta Announcement */}
+                <BetaBanner className="z-20 shrink-0" />
+
                 {/* Top bar (Desktop & Mobile) */}
                 <div className="flex items-center justify-between h-16 px-4 lg:px-8 bg-white/80 backdrop-blur-md border-b border-slate-200/80 z-20 shadow-2xs">
                     <div className="flex items-center gap-3">
@@ -75,10 +79,15 @@ const MainLayout = () => {
                 </div>
 
                 <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto relative focus:outline-none">
-                    <div className="mx-auto min-h-full p-3 md:p-6 lg:p-8 pb-24 lg:pb-8">
-                        <Suspense fallback={<PageLoader />}>
-                            <Outlet />
-                        </Suspense>
+                    <div className="mx-auto min-h-full p-3 md:p-6 lg:p-8 pb-24 lg:pb-8 flex flex-col">
+                        <div className="flex-1">
+                            <Suspense fallback={<PageLoader />}>
+                                <Outlet />
+                            </Suspense>
+                        </div>
+                        <footer className="mt-10 pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                            <BetaFooterNote />
+                        </footer>
                     </div>
                 </main>
 

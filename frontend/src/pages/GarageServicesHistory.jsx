@@ -85,7 +85,7 @@ const GarageServicesHistory = () => {
               <p className="font-metric text-metric-lg text-slate-800">{stats.totalServices}</p>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm min-w-[140px]">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Total Revenue</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Service Volume</p>
               <p className="font-metric text-metric-lg text-teal-700">₹{parseFloat(stats.totalRevenue || 0).toLocaleString()}</p>
             </div>
           </div>
@@ -155,7 +155,7 @@ const GarageServicesHistory = () => {
                   <th className="px-6 py-4">Vehicle</th>
                   <th className="px-6 py-4">Customer</th>
                   <th className="px-6 py-4">Service Type</th>
-                  <th className="px-6 py-4 text-center">Payment Status</th>
+                  <th className="px-6 py-4 text-center">Bill Status</th>
                   <th className="px-6 py-4 text-right">Total Cost</th>
                   <th className="px-6 py-4 text-center">Actions</th>
                 </tr>
@@ -228,9 +228,9 @@ const GarageServicesHistory = () => {
                               PAID
                             </span>
                           ) : isFinalized ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-black text-amber-700 bg-amber-50 border border-amber-200">
-                              <Clock className="h-3 w-3 text-amber-600" />
-                              UNPAID
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200">
+                              <Clock className="h-3 w-3 text-teal-600" />
+                              PAY AT GARAGE
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200">

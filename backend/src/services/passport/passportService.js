@@ -8,7 +8,7 @@ const { ValidationError, NotFoundError } = require('../../core/errors');
 const { audienceFor } = require('../ownership/ownershipHistoryService');
 const { AUDIENCE, fallbackHistoryEntry } = require('../ownership/presenters');
 const { MSG, DEFAULTS } = require('./constants');
-const { toPassportView, toInsuranceView, toVehicleView, toOwnerContactView, toOwnershipPeriodView, visibleRecords, extractReplacedParts, isUnconfirmedWalkIn, toPdfServiceRow } = require('./presenters');
+const { toPassportView, toInsuranceView, toVehicleView, toOwnerContactView, toOwnershipPeriodView, visibleRecords, extractReplacedParts, isUnconfirmedWalkIn, isVerifiedRecord, toPdfServiceRow } = require('./presenters');
 
 const OWNER_CONTACT_PROJECTION = Object.freeze({ name: 1, email: 1, phone: 1 });
 const QR_DATA_URL_PREFIX = /^data:image\/png;base64,/;
@@ -40,8 +40,30 @@ function createPassportService({ repos, isOwner, generateQRCode, calculateHealth
   /** Health from records that count as evidence: unconfirmed walk-ins cannot inflate the score. */
   function healthFor(vehicle, records) {
     try {
-      const result = calculateHealthScore(vehicle, records.filter((r) => !isUnconfirmedWalkIn(r)));
-      return { healthScore: result.healthScore, conditionLevel: result.conditionLevel };
+      const evidence = records.filter((r) => !isUnconfirmedWalkIn(r));
+      const result = calculateHealthScore(vehicle, evidence);
+      const verifiedServiceCount = evidence.filter((r) => isVerifiedRecord(r)).length;
+      const missingInfo = [];
+      const trustIndicators = [];
+      if (result.breakdown?.insuranceValid) trustIndicators.push('Active insurance policy');
+      else missingInfo.push('Active insurance policy');
+      if (result.breakdown?.regularServices) trustIndicators.push(`${evidence.length} documented service records`);
+      else missingInfo.push('At least 2 service records');
+      if (verifiedServiceCount > 0) trustIndicators.push(`${verifiedServiceCount} garage-verified record${verifiedServiceCount === 1 ? '' : 's'}`);
+      else missingInfo.push('Garage-verified service record');
+      if (result.breakdown?.recentService) trustIndicators.push('Recent service within 180 days');
+      else missingInfo.push('Recent service within 180 days');
+      if (result.breakdown?.noMajorRepairs) trustIndicators.push('No major accident/repair flags');
+      return {
+        healthScore: result.healthScore,
+        conditionLevel: result.conditionLevel,
+        breakdown: result.breakdown,
+        verifiedServiceCount,
+        totalServiceCount: evidence.length,
+        trustIndicators,
+        missingInfo,
+        disclaimer: 'Vehicle IQ Score reflects service history and documentation trust indicators only — it is not a mechanical diagnosis or independent vehicle inspection.',
+      };
     } catch (err) {
       logger.error('Failed to calculate vehicle health, defaulting to 100', err);
       return DEFAULTS.HEALTH;

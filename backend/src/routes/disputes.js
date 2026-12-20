@@ -16,6 +16,7 @@ const { AppError } = require('../core/errors');
 const { setPaginationHeaders } = require('../core/pagination');
 const { getDisputeModule } = require('../services/disputes');
 const { EVIDENCE } = require('../services/disputes/constants');
+const { requirePaymentsEnabled } = require('../config/betaConfig');
 
 // Evidence uploads: type-allowlisted, signature-verified, random server-side filenames.
 const evidenceUpload = createUploader([...EVIDENCE.MIME_TYPES], EVIDENCE.MAX_BYTES);
@@ -43,8 +44,8 @@ function sendPage(res, { body, pagination }) {
 // ──────────────────────── USER DISPUTE ENDPOINTS ────────────────────────
 const userDisputeRouter = express.Router();
 
-// POST /api/disputes: raise a dispute on one of the caller's own payments (optional evidence file)
-userDisputeRouter.post('/', requireAuth, disputeLimiter, idempotencyMiddleware, evidenceUpload.single(EVIDENCE.FIELD), handle('Error submitting dispute', async (req, res, { commands }) => {
+// POST /api/disputes: raise a dispute on one of the caller's own payments (disabled during Free Beta)
+userDisputeRouter.post('/', requirePaymentsEnabled('New payment disputes are disabled during DrivePortz Free Beta.'), requireAuth, disputeLimiter, idempotencyMiddleware, evidenceUpload.single(EVIDENCE.FIELD), handle('Error submitting dispute', async (req, res, { commands }) => {
   const dispute = await commands.create({ userId: req.user.id, input: req.body || {}, file: req.file || null });
   return res.status(201).json({ success: true, message: `Dispute ${dispute.disputeNumber} submitted successfully`, dispute });
 }));

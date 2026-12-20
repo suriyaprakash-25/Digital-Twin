@@ -13,6 +13,14 @@ class InsuranceRepository extends BaseRepository {
   listForVehicle(vehicleId, { limit } = {}) {
     return this.find({ vehicleId: String(vehicleId) }, { sort: { expiryDate: -1 }, limit });
   }
+
+  createPolicy(doc) {
+    return this.insertOne(doc);
+  }
+
+  listForOwnerVehicle(vehicleId, ownerId) {
+    return this.find({ vehicleId: String(vehicleId), ownerId: String(ownerId) }, { sort: { expiryDate: -1 } });
+  }
 }
 
 module.exports = { InsuranceRepository };

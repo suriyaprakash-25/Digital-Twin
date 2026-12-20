@@ -37,11 +37,11 @@ export default function TermsOfService() {
             <p>DrivePortz facilitates digital workflows between vehicle owners and garage/service partners. Garage partners remain responsible for the accuracy, quality, legality and safety of the automotive services they perform and the records they submit.</p>
           </Section>
 
-          <Section title="4. Bookings, invoices and payments">
-            <p>Bookings depend on garage availability and confirmation. Where enabled, customer payments are processed using the configured payment gateway. Invoice and transaction records shown in DrivePortz should be reviewed when a dispute, refund or mismatch occurs.</p>
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex gap-3">
-              <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-              <p>During the controlled pilot, automatic garage settlement jobs remain disabled. Garage payouts are handled through the approved manual pilot process until the live payout workflow has passed production validation.</p>
+          <Section title="4. Bookings, service summaries and Free Beta">
+            <p>Bookings depend on garage availability and confirmation. During DrivePortz Free Beta, all platform features are free and no online payments, commissions, or subscriptions are collected. Customers pay garages directly at their physical garage locations.</p>
+            <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 flex gap-3">
+              <AlertTriangle className="h-5 w-5 text-teal-600 shrink-0 mt-0.5" />
+              <p>DrivePortz Beta – All Features Free. No Online Payments. Historical payment and settlement records from prior periods remain read-only.</p>
             </div>
           </Section>
 

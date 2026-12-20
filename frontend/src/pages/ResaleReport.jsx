@@ -1,16 +1,76 @@
+import { useEffect, useId, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, AlertTriangle, TrendingDown, TrendingUp, HelpCircle, Activity, Award, RefreshCw } from 'lucide-react';
-import { apiGet } from '../utils/api';
+import { ArrowLeft, ShieldCheck, AlertTriangle, TrendingDown, TrendingUp, HelpCircle, Activity, Award, RefreshCw, Sparkles, CheckCircle2, Loader2 } from 'lucide-react';
+import { apiGet, apiPost, getErrorMessage } from '../utils/api';
+import { useAuth } from '../context/authContextCore';
 import { useAsync } from '../hooks/useAsync';
 import { formatCurrency as formatInr } from '../utils/format';
 
+const WAITLIST_SUCCESS = "You're on the list! We'll notify you when the Premium Vehicle Report launches.";
+
 const ResaleReport = () => {
     const { vehicleId } = useParams();
+    const { user } = useAuth();
+    const fieldId = useId();
     const { data: report, error: loadError, loading, refetch } = useAsync(
         () => apiGet(`/resale/${vehicleId}`),
         [vehicleId]
     );
     const error = loadError ? 'Failed to load resale analysis or vehicle not found.' : '';
+
+    const [showWaitlistForm, setShowWaitlistForm] = useState(false);
+    const [waitlistName, setWaitlistName] = useState(user?.name || '');
+    const [waitlistPhone, setWaitlistPhone] = useState(user?.phone || '');
+    const [waitlistEmail, setWaitlistEmail] = useState(user?.email || '');
+    const [interestType, setInterestType] = useState('PREMIUM_RESALE_REPORT');
+    const [preferredContactMethod, setPreferredContactMethod] = useState('WHATSAPP');
+    const [submittingWaitlist, setSubmittingWaitlist] = useState(false);
+    const [waitlistError, setWaitlistError] = useState('');
+    const [waitlistSuccess, setWaitlistSuccess] = useState('');
+
+    useEffect(() => {
+        if (user) {
+            setWaitlistName((prev) => prev || user.name || '');
+            setWaitlistPhone((prev) => prev || user.phone || '');
+            setWaitlistEmail((prev) => prev || user.email || '');
+        }
+    }, [user]);
+
+    useEffect(() => {
+        let active = true;
+        apiGet('/resale/waitlist/mine')
+            .then((res) => {
+                if (!active) return;
+                const match = (res?.entries || []).find((e) => e.vehicleId === vehicleId);
+                if (match) setWaitlistSuccess(WAITLIST_SUCCESS);
+            })
+            .catch(() => {});
+        return () => { active = false; };
+    }, [vehicleId]);
+
+    const handleWaitlistSubmit = async (e) => {
+        e.preventDefault();
+        if (submittingWaitlist) return;
+        setWaitlistError('');
+        setSubmittingWaitlist(true);
+        try {
+            const res = await apiPost('/resale/waitlist', {
+                name: waitlistName,
+                phone: waitlistPhone,
+                email: waitlistEmail,
+                vehicleId,
+                interestType,
+                preferredContactMethod,
+                source: 'resale_report',
+            });
+            setWaitlistSuccess(res?.message || WAITLIST_SUCCESS);
+            setShowWaitlistForm(false);
+        } catch (err) {
+            setWaitlistError(getErrorMessage(err, 'Could not join the waitlist. Please check your details.'));
+        } finally {
+            setSubmittingWaitlist(false);
+        }
+    };
 
     if (loading) {
         return (
@@ -197,6 +257,143 @@ const ResaleReport = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Premium Vehicle Report Waitlist (No Payments in Beta) */}
+            <section className="mt-8 bg-white border border-teal-200 rounded-3xl p-6 sm:p-8 shadow-sm">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-2 max-w-2xl">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-black text-teal-700 uppercase tracking-wider">
+                                <Sparkles className="h-3.5 w-3.5" /> Coming Soon
+                            </span>
+                            <span className="text-xs font-bold text-slate-500">Free resale report active during beta</span>
+                        </div>
+                        <h2 className="text-2xl font-extrabold text-slate-900">Premium Vehicle Report</h2>
+                        <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                            Get deeper insights into your vehicle&apos;s history, service records, verification details, and resale readiness with our upcoming Premium Vehicle Report.
+                        </p>
+                    </div>
+
+                    {!waitlistSuccess && !showWaitlistForm && (
+                        <button
+                            type="button"
+                            onClick={() => setShowWaitlistForm(true)}
+                            className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm transition-colors shrink-0 self-start md:self-center"
+                        >
+                            Join the Waitlist
+                        </button>
+                    )}
+                </div>
+
+                {waitlistSuccess && (
+                    <div role="status" className="mt-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2.5">
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                        <span>{waitlistSuccess}</span>
+                    </div>
+                )}
+
+                {showWaitlistForm && !waitlistSuccess && (
+                    <form onSubmit={handleWaitlistSubmit} className="mt-6 pt-6 border-t border-slate-100 space-y-4">
+                        {waitlistError && (
+                            <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                                {waitlistError}
+                            </div>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div>
+                                <label htmlFor={`${fieldId}-name`} className="block text-xs font-bold uppercase text-slate-600 mb-1">Full Name *</label>
+                                <input
+                                    id={`${fieldId}-name`}
+                                    type="text"
+                                    required
+                                    value={waitlistName}
+                                    onChange={(e) => setWaitlistName(e.target.value)}
+                                    placeholder="Your full name"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:bg-white"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor={`${fieldId}-phone`} className="block text-xs font-bold uppercase text-slate-600 mb-1">Phone Number *</label>
+                                <input
+                                    id={`${fieldId}-phone`}
+                                    type="tel"
+                                    required
+                                    value={waitlistPhone}
+                                    onChange={(e) => setWaitlistPhone(e.target.value)}
+                                    placeholder="+91 9876543210"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:bg-white"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor={`${fieldId}-email`} className="block text-xs font-bold uppercase text-slate-600 mb-1">Email Address *</label>
+                                <input
+                                    id={`${fieldId}-email`}
+                                    type="email"
+                                    required
+                                    value={waitlistEmail}
+                                    onChange={(e) => setWaitlistEmail(e.target.value)}
+                                    placeholder="you@example.com"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:bg-white"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor={`${fieldId}-vehicle`} className="block text-xs font-bold uppercase text-slate-600 mb-1">Selected Vehicle ID</label>
+                                <input
+                                    id={`${fieldId}-vehicle`}
+                                    type="text"
+                                    readOnly
+                                    value={vehicleId || ''}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-xs font-mono text-slate-600"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor={`${fieldId}-interest`} className="block text-xs font-bold uppercase text-slate-600 mb-1">Report Interest</label>
+                                <select
+                                    id={`${fieldId}-interest`}
+                                    value={interestType}
+                                    onChange={(e) => setInterestType(e.target.value)}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium"
+                                >
+                                    <option value="PREMIUM_RESALE_REPORT">Full Premium Resale Report</option>
+                                    <option value="BUYER_VERIFICATION">Buyer Verification Dossier</option>
+                                    <option value="VALUATION_INSIGHTS">Deep Valuation Insights</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor={`${fieldId}-contact`} className="block text-xs font-bold uppercase text-slate-600 mb-1">Preferred Contact</label>
+                                <select
+                                    id={`${fieldId}-contact`}
+                                    value={preferredContactMethod}
+                                    onChange={(e) => setPreferredContactMethod(e.target.value)}
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium"
+                                >
+                                    <option value="WHATSAPP">WhatsApp</option>
+                                    <option value="EMAIL">Email</option>
+                                    <option value="PHONE">Phone Call</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowWaitlistForm(false)}
+                                className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={submittingWaitlist}
+                                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm disabled:opacity-60"
+                            >
+                                {submittingWaitlist && <Loader2 className="h-4 w-4 animate-spin" />}
+                                Join the Waitlist
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </section>
 
         </div>
     );

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { apiPost, getErrorMessage } from '../../utils/api';
 import { useDialog } from '../../hooks/useDialog';
+import { BETA_MESSAGES } from '../../config/features';
 
 export const StatusMessage = ({ status, className = '' }) => (
   status.msg ? (
@@ -86,6 +87,10 @@ const BookingRequestModal = ({ garageId, service, vehicles, isAuthenticated, onC
         </div>
 
         <StatusMessage status={status} />
+
+        <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-800">
+          {BETA_MESSAGES.bookingCustomer}
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

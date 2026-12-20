@@ -11,6 +11,7 @@ const { requireAdmin } = require('../middleware/adminMiddleware');
 const { invalidateCacheOnWrite, CACHE_KEYS } = require('../infrastructure/cache/cache');
 const { asyncHandler, AppError } = require('../core/errors');
 const { parsePagination, setPaginationHeaders } = require('../core/pagination');
+const { createResaleWaitlistService } = require('../models/ResaleWaitlist');
 const { createRepositories } = require('../repositories');
 const { createAdminServices } = require('../services/admin');
 const { ADMIN_PAGINATION } = require('../services/admin/adminConstants');
@@ -168,6 +169,16 @@ function createAdminRouter({ getServices = defaultServices } = {}) {
     async (req, res) => {
       const result = await getServices(req).finance.listSettlements(listInput(req));
       financePage(res, 'settlements', result, { summary: result.summary });
+    }
+  ));
+
+  router.get('/resale-waitlist', requireAdmin, handle(
+    legacyErrors('Error loading resale waitlist'),
+    async (req, res) => {
+      const waitlist = getServices(req).waitlist || createResaleWaitlistService({ repos: createRepositories() });
+      const result = await waitlist.listForAdmin(req.query);
+      setPaginationHeaders(res, { total: result.total, page: result.page, limit: result.limit });
+      res.status(200).json({ success: true, ...result });
     }
   ));
 

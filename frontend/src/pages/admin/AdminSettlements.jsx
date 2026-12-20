@@ -19,6 +19,7 @@ import { useFinancialAction } from '../../components/admin/useFinancialAction';
 import { useToast } from '../../context/toastContextCore';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { apiGetPage, apiPost, getErrorMessage } from '../../utils/api';
+import { BETA_CONFIG } from '../../config/features';
 
 const AdminSettlements = () => {
   const { showSuccess } = useToast();
@@ -303,7 +304,7 @@ const AdminSettlements = () => {
                             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
 
-                          {isRequested && (
+                          {BETA_CONFIG.settlementsEnabled && isRequested && (
                             <>
                               <button
                                 type="button"
@@ -325,7 +326,7 @@ const AdminSettlements = () => {
                             </>
                           )}
 
-                          {isApproved && (
+                          {BETA_CONFIG.settlementsEnabled && isApproved && (
                             <button
                               type="button"
                               disabled={actionLoading}

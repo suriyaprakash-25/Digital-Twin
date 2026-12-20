@@ -14,6 +14,7 @@ const { ValidationError, ForbiddenError, NotFoundError, ConflictError } = requir
 const { runInTransaction, withSession } = require('../../core/transaction');
 const { toPaise, fromPaise } = require('../../utils/money');
 const { PAYMENT_STATUS } = require('../../models/Payment');
+const { getBetaConfig } = require('../../config/betaConfig');
 const { PAYMENTS } = require('../../core/constants');
 const { isOwner } = require('../../security/vehicleAccess');
 const { buildInvoiceLines, computeTotals, applyTax } = require('./invoiceCalculator');
@@ -54,6 +55,7 @@ function alreadyCompletedResponse(service) {
 function buildCompletionDocuments({ input, user, ctx, parties, lines, totals, taxSnapshot, invoiceNumber, serviceId, at }) {
   const { booking, service, garage } = ctx;
   const { vehicle, customerId, customer } = parties;
+  const { onlinePaymentsEnabled } = getBetaConfig();
   const vehicleId = String(vehicle._id);
   const vehicleNumber = vehicle.vehicleNumber || vehicle.registrationNumber || DEFAULTS.VEHICLE_NUMBER;
   const garageId = garage ? String(garage._id) : null;
@@ -63,6 +65,7 @@ function buildCompletionDocuments({ input, user, ctx, parties, lines, totals, ta
   const odometerKm = parseInt(rawOdometer, 10) || 0;
   // Keep the record visible in its garage's listing when an admin completes it on the garage's behalf.
   const createdBy = (service && service.createdBy) || (user.role === ROLES.ADMIN && garage && garage.ownerUserId) || user.id;
+  const paymentStatus = onlinePaymentsEnabled ? INVOICE_STATUS.UNPAID : INVOICE_STATUS.DIRECT_AT_GARAGE;
 
   const serviceDoc = {
     vehicleId,
@@ -75,7 +78,7 @@ function buildCompletionDocuments({ input, user, ctx, parties, lines, totals, ta
     status: SERVICE_STATUS.COMPLETED,
     invoiceNumber,
     invoiceStatus: INVOICE_STATUS.FINALIZED,
-    paymentStatus: INVOICE_STATUS.UNPAID,
+    paymentStatus,
     partsReplaced: lines.parts,
     laborCharges: lines.labour,
     laborCost: fromPaise(lines.labourPaise),
@@ -128,29 +131,31 @@ function buildCompletionDocuments({ input, user, ctx, parties, lines, totals, ta
     taxSnapshot,
     grandTotalAmount: totals.grandTotalAmount,
     grandTotalPaise: totals.grandTotalPaise,
-    status: INVOICE_STATUS.UNPAID,
-    paymentStatus: INVOICE_STATUS.UNPAID,
+    status: onlinePaymentsEnabled ? INVOICE_STATUS.UNPAID : INVOICE_STATUS.FINALIZED,
+    paymentStatus,
     createdAt: at,
     updatedAt: at,
   };
 
-  const paymentDoc = {
-    invoiceId: serviceId,
-    invoiceNumber,
-    serviceId,
-    vehicleId,
-    vehicleNumber,
-    userId: customerId ? String(customerId) : '',
-    garageId,
-    garageName,
-    serviceType: serviceDoc.serviceType,
-    amount: totals.grandTotalAmount,
-    amountPaise: totals.grandTotalPaise,
-    currency: PAYMENTS.CURRENCY,
-    status: PAYMENT_STATUS.PENDING,
-    createdAt: at,
-    updatedAt: at,
-  };
+  const paymentDoc = onlinePaymentsEnabled
+    ? {
+        invoiceId: serviceId,
+        invoiceNumber,
+        serviceId,
+        vehicleId,
+        vehicleNumber,
+        userId: customerId ? String(customerId) : '',
+        garageId,
+        garageName,
+        serviceType: serviceDoc.serviceType,
+        amount: totals.grandTotalAmount,
+        amountPaise: totals.grandTotalPaise,
+        currency: PAYMENTS.CURRENCY,
+        status: PAYMENT_STATUS.PENDING,
+        createdAt: at,
+        updatedAt: at,
+      }
+    : null;
 
   return { service: serviceDoc, invoice: invoiceDoc, payment: paymentDoc, odometerKm };
 }
@@ -240,7 +245,9 @@ function createServiceCompletionService(deps) {
           await repos.vehicles.raiseOdometer(parties.vehicle._id, docs.odometerKm, { session });
         }
         await repos.serviceRecords.upsertInvoice(invoiceNumber, docs.invoice, { session });
-        await repos.payments.updateOne({ invoiceNumber }, { $set: docs.payment }, withSession(session, { upsert: true }));
+        if (docs.payment) {
+          await repos.payments.updateOne({ invoiceNumber }, { $set: docs.payment }, withSession(session, { upsert: true }));
+        }
       } catch (err) {
         // Without a transaction, undo the booking claim so the garage can retry the completion.
         if (!session && claimedBooking) {
@@ -263,11 +270,16 @@ function createServiceCompletionService(deps) {
 
     const { vehicle, customerId } = parties;
     if (!customerId) return;
+    const { onlinePaymentsEnabled } = getBetaConfig();
+    const targetUrl = onlinePaymentsEnabled ? DEFAULTS.PAYMENTS_URL : `${DEFAULTS.HISTORY_PATH_PREFIX}/${String(vehicle._id)}`;
+    const bodyText = onlinePaymentsEnabled
+      ? `Your ${vehicle.brand || vehicle.make || 'vehicle'} (${vehicle.vehicleNumber || 'Vehicle'}) service is completed. Invoice ${invoiceNumber} for ₹${totals.grandTotalAmount.toFixed(2)} is ready for payment.`
+      : `Your ${vehicle.brand || vehicle.make || 'vehicle'} (${vehicle.vehicleNumber || 'Vehicle'}) service is completed. Service summary ${invoiceNumber} (₹${totals.grandTotalAmount.toFixed(2)}) is ready. Online payments are unavailable during the free beta — please pay the garage directly.`;
     try {
       await notifyUser(String(customerId), {
         title: '🔔 Service Completed',
-        body: `Your ${vehicle.brand || vehicle.make || 'vehicle'} (${vehicle.vehicleNumber || 'Vehicle'}) service is completed. Invoice ${invoiceNumber} for ₹${totals.grandTotalAmount.toFixed(2)} is ready for payment.`,
-        data: { type: 'SERVICE_COMPLETED', invoiceId: serviceId, serviceId, invoiceNumber, vehicleId: String(vehicle._id), amount: totals.grandTotalAmount, url: DEFAULTS.PAYMENTS_URL },
+        body: bodyText,
+        data: { type: 'SERVICE_COMPLETED', invoiceId: serviceId, serviceId, invoiceNumber, vehicleId: String(vehicle._id), amount: totals.grandTotalAmount, url: targetUrl },
       });
     } catch (err) {
       logger.warn('Customer notification warning:', err.message);
@@ -319,9 +331,10 @@ function createServiceCompletionService(deps) {
     }
 
     await notifyAndAudit({ user, req, serviceId, invoiceNumber, totals, taxSnapshot, parties });
+    const { onlinePaymentsEnabled } = getBetaConfig();
     return {
       success: true,
-      message: 'Service completed and invoice generated successfully',
+      message: 'Service completed and service summary generated successfully',
       invoiceNumber,
       serviceId,
       subtotal: totals.subtotalAmount,
@@ -329,7 +342,8 @@ function createServiceCompletionService(deps) {
       grandTotal: totals.grandTotalAmount,
       grandTotalPaise: totals.grandTotalPaise,
       taxSnapshot,
-      paymentStatus: INVOICE_STATUS.UNPAID,
+      paymentStatus: onlinePaymentsEnabled ? INVOICE_STATUS.UNPAID : INVOICE_STATUS.DIRECT_AT_GARAGE,
+      onlinePaymentsEnabled,
       status: SERVICE_STATUS.COMPLETED,
     };
   }

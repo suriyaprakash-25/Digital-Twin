@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
+import { BETA_MESSAGES } from '../config/features';
 import { motion as Motion } from 'framer-motion';
 import { ArrowRight, Globe, Users, Award } from 'lucide-react';
 import SEO from '../components/SEO';
@@ -49,15 +51,16 @@ const GaragePartnersPage = () => {
       >
 
         {/* NAVBAR */}
-        <nav style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999,
-          paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
-          backdropFilter: 'blur(20px)',
-          borderBottom: '1px solid rgba(226,232,240,.8)',
-          boxShadow: scrolled ? '0 2px 20px rgba(0,0,0,.06)' : 'none',
-          transition: 'all .35s ease',
-        }} className="px-4 sm:px-10">
+        <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999 }}>
+          <BetaBanner />
+          <nav style={{
+            paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
+            backdropFilter: 'blur(20px)',
+            borderBottom: '1px solid rgba(226,232,240,.8)',
+            boxShadow: scrolled ? '0 2px 20px rgba(0,0,0,.06)' : 'none',
+            transition: 'all .35s ease',
+          }} className="px-4 sm:px-10">
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="/logo-removebg-preview.png" alt="Logo" style={{ height: 86, marginBottom: '-20px' }} />
           </Link>
@@ -77,10 +80,11 @@ const GaragePartnersPage = () => {
               Register Garage <ArrowRight size={12} className="shrink-0" />
             </Link>
           </div>
-        </nav>
+          </nav>
+        </header>
 
         {/* HERO / FOR GARAGES */}
-        <section className="pt-24 pb-10 md:pt-28 md:pb-16 px-4 md:px-8 bg-teal-50/50 min-h-[80vh] flex flex-col justify-center">
+        <section className="pt-32 pb-10 md:pt-36 md:pb-16 px-4 md:px-8 bg-teal-50/50 min-h-[80vh] flex flex-col justify-center">
           <div className="max-w-[1100px] mx-auto text-center">
             <span style={{ fontSize: '.75rem', fontWeight: 800, color: '#14b8a6', letterSpacing: '.12em', textTransform: 'uppercase' }}>FOR GARAGE PARTNERS</span>
             <h1 style={{ fontSize: 'clamp(2.5rem,5vw,4.5rem)', fontWeight: 900, marginTop: '1rem', letterSpacing: '-0.04em', marginBottom: '1.5rem', color: '#0f172a' }}>
@@ -91,7 +95,7 @@ const GaragePartnersPage = () => {
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
               {[
-                { icon: <Globe size={28} color="#5eead4" />, title: 'Online Presence', desc: 'Create a verified garage profile with services, pricing, and availability. Get discovered by thousands of vehicle owners in your area.' },
+                { icon: <Globe size={28} color="#5eead4" />, title: 'Online Presence', desc: 'Create a verified garage profile with services, estimates, and availability. Get discovered by thousands of vehicle owners in your area with zero platform fees during beta.' },
                 { icon: <Users size={28} color="#14b8a6" />, title: 'Booking Management', desc: 'Accept and track service bookings in real time with a full status timeline — from request through completion.' },
                 { icon: <Award size={28} color="#a78bfa" />, title: 'Trust Certification', desc: 'Earn verification badges by cross-validating service records. Higher trust ratings attract premium customers and repeat business.' },
               ].map(item => (
@@ -119,6 +123,19 @@ const GaragePartnersPage = () => {
                 Register Your Garage <ArrowRight size={17} />
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* PLANS COMING SOON */}
+        <section className="py-12 px-4 md:px-8 bg-white border-t border-slate-200">
+          <div className="max-w-4xl mx-auto bg-teal-50/50 border border-teal-200 rounded-3xl p-8 text-center shadow-sm space-y-3">
+            <span className="inline-block px-3 py-1 rounded-full bg-white border border-teal-200 text-xs font-black text-teal-700 uppercase tracking-wider">
+              {BETA_MESSAGES.footer}
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">{BETA_MESSAGES.plansComingSoonTitle}</h2>
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
+              {BETA_MESSAGES.plansComingSoonBody}
+            </p>
           </div>
         </section>
 
@@ -153,8 +170,9 @@ const GaragePartnersPage = () => {
             </div>
           </div>
           
-          <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 text-center md:text-left">
+          <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center md:text-left">
             <div style={{ fontSize: '.8rem', color: '#94a3b8' }}>© 2026 DrivePortz. All rights reserved.</div>
+            <BetaFooterNote />
           </div>
         </footer>
         

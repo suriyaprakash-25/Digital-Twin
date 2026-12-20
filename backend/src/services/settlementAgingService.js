@@ -31,32 +31,33 @@ function determineAgingBucket(ageInDays) {
  * @param {Object} [dbInstance]
  * @returns {Promise<Object>}
  */
-async function getSettlementAgingAnalysis(dbInstance) {
-  const db = dbInstance || getDb();
-  const settlements = db.collection('settlements');
-  const holds = db.collection('settlement_holds');
-  const garages = db.collection('garages');
+async function getSettlementAgingAnalysis(dbInstance, repos = null) {
+  const activeRepos = repos || (dbInstance ? null : require('../repositories').createRepositories());
   const now = new Date();
+  const openStatuses = [
+    SETTLEMENT_STATUS.REQUESTED,
+    SETTLEMENT_STATUS.UNDER_REVIEW,
+    SETTLEMENT_STATUS.APPROVED,
+    SETTLEMENT_STATUS.PROCESSING,
+    SETTLEMENT_STATUS.RETRY_PENDING,
+    SETTLEMENT_STATUS.FAILED,
+    SETTLEMENT_STATUS.FAILED_PERMANENTLY,
+  ];
 
-  // Find all active unsettled settlements
-  const openSettlements = await settlements
-    .find({
-      status: {
-        $in: [
-          SETTLEMENT_STATUS.REQUESTED,
-          SETTLEMENT_STATUS.UNDER_REVIEW,
-          SETTLEMENT_STATUS.APPROVED,
-          SETTLEMENT_STATUS.PROCESSING,
-          SETTLEMENT_STATUS.RETRY_PENDING,
-          SETTLEMENT_STATUS.FAILED,
-          SETTLEMENT_STATUS.FAILED_PERMANENTLY
-        ]
-      }
-    })
-    .sort({ createdAt: 1 })
-    .toArray();
-
-  const activeHolds = await holds.find({ active: true }).toArray();
+  let openSettlements;
+  let activeHolds;
+  if (activeRepos && activeRepos.settlements) {
+    [openSettlements, activeHolds] = await Promise.all([
+      activeRepos.settlements.find({ status: { $in: openStatuses } }, { sort: { createdAt: 1 } }),
+      activeRepos.settlements.findAllActiveHolds(),
+    ]);
+  } else {
+    const db = dbInstance || getDb();
+    [openSettlements, activeHolds] = await Promise.all([
+      db.collection('settlements').find({ status: { $in: openStatuses } }).sort({ createdAt: 1 }).toArray(),
+      db.collection('settlement_holds').find({ active: true }).toArray(),
+    ]);
+  }
   const holdMap = new Map();
   activeHolds.forEach(h => {
     if (h.settlementId) holdMap.set(String(h.settlementId), h);

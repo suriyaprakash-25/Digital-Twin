@@ -21,6 +21,7 @@ function main() {
   const paymentButton = read('frontend/src/components/payment/PaymentButton.jsx');
   const paymentCenter = read('frontend/src/pages/PaymentCenter.jsx');
 
+  assert(renderYaml.includes('BETA_MODE'), 'Render must explicitly configure Free Beta mode');
   assert(renderYaml.includes('healthCheckPath: /api/health/ready'), 'Render must use the readiness probe');
   assert(renderYaml.includes('autoDeployTrigger: checksPass'), 'Render must deploy only after checks pass');
   assert(!renderYaml.includes('autoDeploy: true'), 'Legacy unconditional Render autoDeploy must not be enabled');

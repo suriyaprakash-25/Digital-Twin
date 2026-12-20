@@ -20,6 +20,18 @@ class MediaRepository extends BaseRepository {
       { sort: { createdAt: 1 } },
     );
   }
+
+  createMedia(doc) {
+    return this.insertOne(doc);
+  }
+
+  findByEntity(entityType, entityId) {
+    return this.find({ entityType: String(entityType), entityId: String(entityId) });
+  }
+
+  deleteByObjectId(objectId) {
+    return this.collection.deleteOne({ _id: objectId });
+  }
 }
 
 module.exports = { MediaRepository };

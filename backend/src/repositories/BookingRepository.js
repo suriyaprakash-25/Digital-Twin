@@ -94,6 +94,38 @@ class BookingRepository extends BaseRepository {
       { $set: restore, $unset: unset, $pull: { timeline: { status: 'COMPLETED', at } } },
     );
   }
+
+  async distinctVehicleIdsForGarage(garageIds) {
+    const ids = await this.collection.distinct('vehicleId', { garageId: { $in: garageIds } });
+    return ids.filter(Boolean).map(String);
+  }
+
+  hasForGarageAndVehicle(garageIds, vehicleId) {
+    return this.collection.findOne(
+      { garageId: { $in: garageIds }, vehicleId: String(vehicleId) },
+      { projection: { _id: 1 } },
+    );
+  }
+
+  listForGarageAnalytics(garageObjectId, cutoffDate = null) {
+    const filter = { garageId: garageObjectId };
+    if (cutoffDate) filter.createdAt = { $gte: cutoffDate };
+    return this.find(filter);
+  }
+
+  async countActiveByGarageIds(garageIds) {
+    const rows = await this.aggregate([
+      { $match: { garageId: { $in: garageIds }, status: { $in: ['ACCEPTED', 'IN_PROGRESS'] } } },
+      { $group: { _id: '$garageId', count: { $sum: 1 } } },
+    ]);
+    const map = new Map();
+    for (const item of rows) map.set(String(item._id), item.count);
+    return map;
+  }
+
+  countActiveForGarage(garageObjectId) {
+    return this.count({ garageId: garageObjectId, status: { $in: ['ACCEPTED', 'IN_PROGRESS'] } });
+  }
 }
 
 module.exports = { BookingRepository, COMPLETION_CLAIMABLE_STATUSES };

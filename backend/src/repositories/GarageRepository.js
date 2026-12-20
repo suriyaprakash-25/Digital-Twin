@@ -98,6 +98,44 @@ class GarageRepository extends BaseRepository {
     if (touchUpdatedAt) fields.updatedAt = now;
     return this.updateOne({ _id: garageId }, { $set: fields });
   }
+
+  findVerifiedActiveByOwner(ownerUserId) {
+    return this.findOne({ ownerUserId: String(ownerUserId), verified: true, ...ACTIVE_FILTER });
+  }
+
+  async resolveAllIds(userIdOrGarageId) {
+    if (!userIdOrGarageId) return [];
+    const strId = String(userIdOrGarageId);
+    const ids = new Set([strId]);
+    const byOwner = await this.find({ ownerUserId: strId });
+    for (const g of byOwner) {
+      ids.add(String(g._id));
+      if (g.id) ids.add(String(g.id));
+    }
+    const gObj = toObjectId(strId);
+    const byId = await this.findOne(
+      gObj ? { $or: [{ _id: gObj }, { _id: strId }, { id: strId }] } : { $or: [{ _id: strId }, { id: strId }] },
+    );
+    if (byId && byId.ownerUserId) ids.add(String(byId.ownerUserId));
+    return Array.from(ids);
+  }
+
+  findByIdAny(garageId) {
+    const _id = toObjectId(garageId);
+    return _id ? this.findOne({ _id }) : Promise.resolve(null);
+  }
+
+  updateAvailabilityByOwner(ownerUserId, updateFields) {
+    return this.collection.findOneAndUpdate(
+      { ownerUserId: String(ownerUserId) },
+      { $set: updateFields },
+      RETURN_UPDATED,
+    );
+  }
+
+  findActiveMarketplacePage(page) {
+    return this.findPage(ACTIVE_FILTER, page, { sort: { createdAt: -1 } });
+  }
 }
 
 module.exports = { GarageRepository, ACTIVE_FILTER };

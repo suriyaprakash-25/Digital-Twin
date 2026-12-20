@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
+import { BETA_MESSAGES } from '../config/features';
 import { motion as Motion } from 'framer-motion';
 import { ArrowRight, Zap } from 'lucide-react';
 import SEO from '../components/SEO';
@@ -50,15 +52,16 @@ const FleetsPage = () => {
       >
 
         {/* NAVBAR */}
-        <nav style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999,
-          paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
-          backdropFilter: 'blur(20px)',
-          borderBottom: '1px solid rgba(226,232,240,.8)',
-          boxShadow: scrolled ? '0 2px 20px rgba(0,0,0,.06)' : 'none',
-          transition: 'all .35s ease',
-        }} className="px-4 sm:px-10">
+        <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999 }}>
+          <BetaBanner />
+          <nav style={{
+            paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+            background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
+            backdropFilter: 'blur(20px)',
+            borderBottom: '1px solid rgba(226,232,240,.8)',
+            boxShadow: scrolled ? '0 2px 20px rgba(0,0,0,.06)' : 'none',
+            transition: 'all .35s ease',
+          }} className="px-4 sm:px-10">
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="/logo-removebg-preview.png" alt="Logo" style={{ height: 86, marginBottom: '-20px' }} />
           </Link>
@@ -78,10 +81,11 @@ const FleetsPage = () => {
               Get Started for Fleets <ArrowRight size={12} className="shrink-0" />
             </Link>
           </div>
-        </nav>
+          </nav>
+        </header>
 
         {/* HERO / FLEET ANALYTICS */}
-        <section className="pt-24 pb-10 md:pt-28 md:pb-16 px-4 md:px-8 bg-white min-h-[80vh] flex flex-col justify-center">
+        <section className="pt-32 pb-10 md:pt-36 md:pb-16 px-4 md:px-8 bg-white min-h-[80vh] flex flex-col justify-center">
           <div className="max-w-[1160px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">
             
             <div className="order-1 lg:order-1">
@@ -167,6 +171,19 @@ const FleetsPage = () => {
           </div>
         </section>
 
+        {/* PLANS COMING SOON */}
+        <section className="py-12 px-4 md:px-8 bg-slate-50 border-t border-slate-200">
+          <div className="max-w-4xl mx-auto bg-white border border-teal-200 rounded-3xl p-8 text-center shadow-sm space-y-3">
+            <span className="inline-block px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-black text-teal-700 uppercase tracking-wider">
+              {BETA_MESSAGES.footer}
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">{BETA_MESSAGES.plansComingSoonTitle}</h2>
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
+              {BETA_MESSAGES.plansComingSoonBody}
+            </p>
+          </div>
+        </section>
+
         <footer className="border-t border-slate-200 py-12 px-4 md:px-10 bg-white text-slate-600">
           <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
             <div>
@@ -198,8 +215,9 @@ const FleetsPage = () => {
             </div>
           </div>
           
-          <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 text-center md:text-left">
+          <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center md:text-left">
             <div style={{ fontSize: '.8rem', color: '#94a3b8' }}>© 2026 DrivePortz. All rights reserved.</div>
+            <BetaFooterNote />
           </div>
         </footer>
         

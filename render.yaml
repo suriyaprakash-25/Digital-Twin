@@ -24,7 +24,13 @@ services:
       - key: CORS_ALLOWED_ORIGINS
         value: ""
 
-      # Customer payments
+      # Free Beta Mode — online payment collection, commissions, and settlements disabled
+      - key: BETA_MODE
+        value: true
+      - key: PAYMENTS_ENABLED
+        value: false
+
+      # Customer payments (retained inactive during Free Beta)
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET

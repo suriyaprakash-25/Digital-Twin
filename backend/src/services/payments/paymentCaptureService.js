@@ -17,6 +17,7 @@ const { runInTransaction, withSession } = require('../../core/transaction');
 const { getMongoClient } = require('../../db');
 const { eventBus, DOMAIN_EVENTS } = require('../../infrastructure/messaging/eventBus');
 const { logger } = require('../logger');
+const { assertPaymentsEnabled } = require('../../config/betaConfig');
 const {
   CAPTURABLE_STATUSES,
   OPEN_PAYMENT_STATUSES,
@@ -42,6 +43,7 @@ const SERVICE_PAYMENT_STATUS = Object.freeze({ PAID: 'PAID', PARTIALLY_PAID: 'PA
  * @returns {Promise<{ captured: boolean, alreadyCaptured: boolean, payment: object, servicePaymentStatus?: string }>}
  */
 async function capturePayment({ db, payment, gatewayPaymentId, method, orderId, gatewayAmountInRupees = null, source }) {
+  assertPaymentsEnabled();
   const payments = db.collection('payments');
   const paidAt = new Date();
 
