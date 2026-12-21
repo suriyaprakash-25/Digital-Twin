@@ -56,6 +56,7 @@ export async function loginViaUi(page, account) {
   await page.goto('/login');
   await page.getByLabel('Email address').fill(account.email);
   await page.getByLabel('Password', { exact: true }).fill(account.password);
+  await page.locator('#login-legal-acceptance').check();
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url() === `${API_URL}/api/auth/login` && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Sign In' }).click(),

@@ -8,7 +8,6 @@ import { API_ROOT_URL, apiGet } from '../utils/api';
 import { getPhotoUrl } from '../utils/imageUrl';
 import { useAsync } from '../hooks/useAsync';
 import MediaManager from '../components/MediaManager';
-import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
 
 const Passport = () => {
   const { vehicleId } = useParams();
@@ -86,7 +85,6 @@ const Passport = () => {
       <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-teal-50 rounded-full blur-[100px] opacity-60 pointer-events-none transform -translate-x-1/3 translate-y-1/3 z-0" />
 
       <header className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-slate-200 z-30 shadow-sm">
-        <BetaBanner />
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-center">
           <Link to="/" className="flex items-center justify-center z-10">
             <img src="/logo-removebg-preview.png" alt="Logo" style={{ height: '48px' }} />
@@ -486,10 +484,6 @@ const Passport = () => {
           </div>
 
         </div>
-
-        <footer className="mt-10 pt-5 border-t border-slate-200 flex justify-center">
-          <BetaFooterNote />
-        </footer>
       </div>
     </div>
   );

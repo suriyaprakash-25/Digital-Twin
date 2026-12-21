@@ -280,9 +280,6 @@ const UserDashboard = () => {
               <ShieldAlert className="w-4 h-4 text-teal-600" />
               Upcoming Insurance, PUC &amp; Service Reminders
             </h2>
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-              Free Beta
-            </span>
           </div>
           {reminders.length === 0 ? (
             <p className="text-xs md:text-sm text-slate-500 py-4">No upcoming expiries in the next 60 days.</p>
@@ -316,11 +313,11 @@ const UserDashboard = () => {
             </div>
             {waitlistEntries.length > 0 ? (
               <p className="text-xs md:text-sm text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-                You&apos;re on the list for {waitlistEntries.length} vehicle{waitlistEntries.length === 1 ? '' : 's'}! Free resale reports remain available during beta.
+                You&apos;re on the list for {waitlistEntries.length} vehicle{waitlistEntries.length === 1 ? '' : 's'}! Free resale reports remain available.
               </p>
             ) : (
               <p className="text-xs md:text-sm text-slate-600">
-                Resale reports are free during beta. Join the Premium Vehicle Report waitlist from any vehicle&apos;s Resale Report page.
+                Resale reports are free. Join the Premium Vehicle Report waitlist from any vehicle&apos;s Resale Report page.
               </p>
             )}
           </div>

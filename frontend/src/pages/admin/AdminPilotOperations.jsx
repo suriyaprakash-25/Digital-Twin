@@ -271,7 +271,7 @@ export default function AdminPilotOperations() {
         <div className="border-b border-slate-100 p-4 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">Premium Vehicle Report Waitlist</h2>
-            <p className="text-xs text-slate-500">Customer demand collected during Free Beta ({waitlistTotal} total sign-ups)</p>
+            <p className="text-xs text-slate-500">Customer demand collected ({waitlistTotal} total sign-ups)</p>
           </div>
         </div>
         <div className="overflow-x-auto">

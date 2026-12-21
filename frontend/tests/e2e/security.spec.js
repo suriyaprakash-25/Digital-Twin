@@ -17,10 +17,14 @@ test.describe('browser security', () => {
     await expect(page).toHaveURL(/\/user-dashboard$/);
   });
 
-  test('the Login form shows the backend error on wrong credentials', async ({ page }) => {
+  test('the Login form requires Terms & Conditions and shows the backend error on wrong credentials', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Email address').fill(ACCOUNTS.owner.email);
     await page.getByLabel('Password', { exact: true }).fill('Wrong-password-123');
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeDisabled();
+
+    await page.locator('#login-legal-acceptance').check();
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeEnabled();
 
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.url() === `${API_URL}/api/auth/login` && r.request().method() === 'POST'),

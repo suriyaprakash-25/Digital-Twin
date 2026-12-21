@@ -21,7 +21,7 @@ async function runTests() {
     let loginA = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: `garage${suffix}@gmail.com`, password: 'password123' })
+      body: JSON.stringify({ email: `garage${suffix}@gmail.com`, password: 'password123', termsAccepted: true, privacyAccepted: true })
     });
     const dataA = await loginA.json();
     const tokenA = dataA.token;
@@ -38,7 +38,7 @@ async function runTests() {
     let loginB = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: `customer${suffix}@gmail.com`, password: 'password123' })
+      body: JSON.stringify({ email: `customer${suffix}@gmail.com`, password: 'password123', termsAccepted: true, privacyAccepted: true })
     });
     const dataB = await loginB.json();
     const tokenB = dataB.token;
@@ -55,7 +55,7 @@ async function runTests() {
     let loginC = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: `unauth${suffix}@gmail.com`, password: 'password123' })
+      body: JSON.stringify({ email: `unauth${suffix}@gmail.com`, password: 'password123', termsAccepted: true, privacyAccepted: true })
     });
     const dataC = await loginC.json();
     const tokenC = dataC.token;

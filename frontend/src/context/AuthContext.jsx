@@ -48,20 +48,41 @@ export const AuthProvider = ({ children }) => {
   }), []);
 
   // Bootstrap: migrate away from the persisted token, then restore from the cookie.
+  // Retry once on transient network/5xx errors (e.g. cold start) without logging the user out prematurely.
   useEffect(() => {
     purgeLegacyToken();
     let cancelled = false;
-    refreshSession()
-      .then(({ token, user }) => {
-        if (cancelled) return;
-        setState({ status: AUTH_STATUS.AUTHENTICATED, token, user: user || null });
-      })
-      .catch(() => {
-        if (cancelled) return;
-        clearCachedUser();
-        setState({ status: AUTH_STATUS.ANONYMOUS, token: null, user: null });
-      });
-    return () => { cancelled = true; };
+    let retryTimer = null;
+
+    const settleAnonymous = () => {
+      if (cancelled) return;
+      clearCachedUser();
+      setState({ status: AUTH_STATUS.ANONYMOUS, token: null, user: null });
+    };
+
+    const restore = (attempt = 0) => {
+      refreshSession()
+        .then(({ token, user }) => {
+          if (cancelled) return;
+          setState({ status: AUTH_STATUS.AUTHENTICATED, token, user: user || null });
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          const status = err?.response?.status;
+          const isTransient = !status || status >= 500;
+          if (isTransient && attempt < 1) {
+            retryTimer = setTimeout(() => restore(attempt + 1), 1200);
+            return;
+          }
+          settleAnonymous();
+        });
+    };
+
+    restore(0);
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, []);
 
   // Proactive refresh about a minute before the access token expires.

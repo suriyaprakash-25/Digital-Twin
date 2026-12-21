@@ -15,7 +15,7 @@ const RevenueOverview = ({ bookings = [], services = [] }) => {
             <span className="p-1.5 bg-teal-50 text-teal-600 rounded-xl border border-teal-100">
               <ShieldCheck className="h-4 w-4" />
             </span>
-            Free Beta Operations Overview
+            Operations Overview
           </h2>
           <p className="text-xs text-teal-700 font-semibold mt-0.5">
             {BETA_MESSAGES.bookingGarage}
