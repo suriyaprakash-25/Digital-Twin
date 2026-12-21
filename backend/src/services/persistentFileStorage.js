@@ -101,6 +101,15 @@ async function persistUploadedFile(file, { folder = 'driveportz', resourceType =
         originalName: file.originalname || null,
         mimeType: file.mimetype || null
       };
+    } catch (error) {
+      console.error('Cloudinary upload failed:', {
+        message: error?.message,
+        httpCode: error?.http_code,
+        folder,
+        resourceType,
+        mimeType: file.mimetype,
+      });
+      throw error;
     } finally {
       removeTemporaryFile(file);
     }

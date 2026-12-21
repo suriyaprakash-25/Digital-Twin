@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { apiDelete, apiGet, apiUpload } from '../utils/api';
+import { apiDelete, apiGet, apiUpload, getErrorMessage } from '../utils/api';
+import { compressImageFile } from '../utils/imageCompression';
 import { Camera, UploadCloud } from 'lucide-react';
 import { getPhotoUrl } from '../utils/imageUrl';
 
@@ -49,17 +50,21 @@ export default function MediaManager({ entityId, entityType, category, readOnly 
     setError('');
 
     const formData = new FormData();
-    formData.append('file', file);
-    formData.append('entityId', entityId);
-    formData.append('entityType', entityType);
-    formData.append('category', category);
-
     try {
+      const preparedFile = await compressImageFile(file);
+      formData.append('file', preparedFile);
+      formData.append('entityId', entityId);
+      formData.append('entityType', entityType);
+      formData.append('category', category);
+
       const data = await apiUpload('/media/upload', formData);
+      if (!data?.media) {
+        throw new Error('Upload response did not include media details.');
+      }
       setMedia(prev => [...prev, data.media]);
     } catch (err) {
       console.error('Error uploading media:', err);
-      setError('Upload failed. Please try again.');
+      setError(getErrorMessage(err, 'Upload failed. Please try again.'));
     } finally {
       setUploading(false);
       // Reset input
@@ -125,7 +130,7 @@ export default function MediaManager({ entityId, entityType, category, readOnly 
             <input 
               type="file" 
               className="hidden" 
-              accept="image/*" 
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" 
               onChange={handleFileUpload}
               disabled={uploading}
             />
@@ -137,7 +142,7 @@ export default function MediaManager({ entityId, entityType, category, readOnly 
             <input 
               type="file" 
               className="hidden" 
-              accept="image/*" 
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" 
               capture="environment"
               onChange={handleFileUpload}
               disabled={uploading}

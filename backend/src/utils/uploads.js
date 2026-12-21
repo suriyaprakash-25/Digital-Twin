@@ -7,9 +7,20 @@ const { HTTP_LIMITS } = require('../core/constants');
 const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
-const DEFAULT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const DEFAULT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const SIGNATURE_BYTES = 12;
+
+const MIME_ALIASES = Object.freeze({
+  'image/jpg': 'image/jpeg',
+  'image/pjpeg': 'image/jpeg',
+  'image/x-png': 'image/png',
+});
+
+function normalizeMime(mime) {
+  const value = String(mime || '').toLowerCase().trim();
+  return MIME_ALIASES[value] || value;
+}
 
 /** Extension is derived from the VALIDATED type, never from the client filename (no .html/.svg). */
 const EXTENSION_BY_MIME = Object.freeze({
@@ -17,8 +28,12 @@ const EXTENSION_BY_MIME = Object.freeze({
   'image/png': '.png',
   'image/webp': '.webp',
   'image/gif': '.gif',
+  'image/heic': '.heic',
+  'image/heif': '.heif',
   'application/pdf': '.pdf',
 });
+
+const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1']);
 
 /** File signatures ("magic bytes"): the client-sent Content-Type alone is trivially forged. */
 const SIGNATURE_CHECKS = Object.freeze({
@@ -26,6 +41,8 @@ const SIGNATURE_CHECKS = Object.freeze({
   'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
   'image/webp': (b) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP',
   'image/gif': (b) => b.toString('ascii', 0, 4) === 'GIF8',
+  'image/heic': (b) => b.toString('ascii', 4, 8) === 'ftyp' && HEIF_BRANDS.has(b.toString('ascii', 8, 12)),
+  'image/heif': (b) => b.toString('ascii', 4, 8) === 'ftyp' && HEIF_BRANDS.has(b.toString('ascii', 8, 12)),
   'application/pdf': (b) => b.toString('ascii', 0, 4) === '%PDF',
 });
 
@@ -37,7 +54,7 @@ function unsupportedType(message) {
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => cb(null, `${crypto.randomBytes(16).toString('hex')}${EXTENSION_BY_MIME[file.mimetype] || '.bin'}`),
+  filename: (req, file, cb) => cb(null, `${crypto.randomBytes(16).toString('hex')}${EXTENSION_BY_MIME[normalizeMime(file.mimetype)] || '.bin'}`),
 });
 
 function readSignature(filePath) {
@@ -62,7 +79,7 @@ function collectFiles(req) {
 function verifyUploadedSignatures(req, res, next) {
   const files = collectFiles(req);
   const invalid = files.find((file) => {
-    const check = SIGNATURE_CHECKS[file.mimetype];
+    const check = SIGNATURE_CHECKS[normalizeMime(file.mimetype)];
     try {
       return !check || !check(readSignature(file.path));
     } catch {
@@ -80,9 +97,10 @@ function verifyUploadedSignatures(req, res, next) {
  * @param {number} maxSizeBytes
  */
 const createUploader = (allowedMimeTypes = DEFAULT_IMAGE_TYPES, maxSizeBytes = Math.min(DEFAULT_MAX_BYTES, HTTP_LIMITS.UPLOAD_MAX_BYTES)) => {
-  const allowed = allowedMimeTypes.filter((type) => EXTENSION_BY_MIME[type]);
+  const allowed = allowedMimeTypes.map(normalizeMime).filter((type) => EXTENSION_BY_MIME[type]);
   const fileFilter = (req, file, cb) => {
-    if (allowed.includes(file.mimetype)) return cb(null, true);
+    const normalized = normalizeMime(file.mimetype);
+    if (allowed.includes(normalized)) return cb(null, true);
     return cb(unsupportedType(`Invalid file type. Only ${allowed.map((m) => m.split('/')[1].toUpperCase()).join(', ')} allowed.`), false);
   };
   const instance = multer({ storage, fileFilter, limits: { fileSize: maxSizeBytes, files: 10 } });
