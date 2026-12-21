@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, PlusCircle, Car, Wrench, LogOut, PieChart, Store, Building2, UserCircle2, X, Stethoscope, ClipboardList, HelpCircle, Headphones, Star, ShieldCheck, CalendarClock } from 'lucide-react';
-import { BETA_MESSAGES, FEATURES } from '../config/features';
+import { FEATURES } from '../config/features';
 import { useAuth } from '../context/authContextCore';
 
 
@@ -181,9 +181,6 @@ const Sidebar = ({ onLogout, isOpen, onClose }) => {
 
                 {/* Secondary items (Help, Support, Version) */}
                 <div className="p-4 border-t border-slate-100 bg-slate-50/30 space-y-1">
-                    <div className="px-3 py-1.5 mb-2 rounded-lg bg-teal-50 border border-teal-100 text-[11px] font-bold text-teal-700 text-center">
-                        {BETA_MESSAGES.footer}
-                    </div>
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 mb-2">Support & Info</div>
                     <Link
                         to="/partner-support"

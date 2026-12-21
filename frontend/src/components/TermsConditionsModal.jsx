@@ -133,16 +133,16 @@ const TermsConditionsModal = ({ isOpen, onClose }) => {
           </section>
 
           <section>
-            <h3 className="text-lg font-bold text-slate-900 mb-3">6. Service Pricing & Free Beta Payments</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-3">6. Service Pricing & Direct Garage Payments</h3>
             <p className="text-slate-600 leading-relaxed mb-3">
-              Service estimates displayed on the Platform are provided by independent garages. During DrivePortz Free Beta, all platform features are free and DrivePortz does not collect online payments or platform commissions. Customers pay garages directly at their physical locations.
+              Service estimates displayed on the Platform are provided by independent garages. All platform features are free and DrivePortz does not collect online payments or platform commissions. Customers pay garages directly at their physical locations.
             </p>
           </section>
 
           <section>
             <h3 className="text-lg font-bold text-slate-900 mb-3">7. Booking Cancellations</h3>
             <p className="text-slate-600 leading-relaxed mb-3">
-              Booking cancellation policies depend on the service provider. Because no online payments are collected by DrivePortz during Free Beta, any direct payment adjustments are handled directly with the garage.
+              Booking cancellation policies depend on the service provider. Because no online payments are collected by DrivePortz, any direct payment adjustments are handled directly with the garage.
             </p>
           </section>
 

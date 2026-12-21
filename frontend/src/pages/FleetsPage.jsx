@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
 import { BETA_MESSAGES } from '../config/features';
 import { motion as Motion } from 'framer-motion';
 import { ArrowRight, Zap } from 'lucide-react';
@@ -53,7 +52,6 @@ const FleetsPage = () => {
 
         {/* NAVBAR */}
         <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999 }}>
-          <BetaBanner />
           <nav style={{
             paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
@@ -174,9 +172,6 @@ const FleetsPage = () => {
         {/* PLANS COMING SOON */}
         <section className="py-12 px-4 md:px-8 bg-slate-50 border-t border-slate-200">
           <div className="max-w-4xl mx-auto bg-white border border-teal-200 rounded-3xl p-8 text-center shadow-sm space-y-3">
-            <span className="inline-block px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-black text-teal-700 uppercase tracking-wider">
-              {BETA_MESSAGES.footer}
-            </span>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900">{BETA_MESSAGES.plansComingSoonTitle}</h2>
             <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
               {BETA_MESSAGES.plansComingSoonBody}
@@ -217,7 +212,6 @@ const FleetsPage = () => {
           
           <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center md:text-left">
             <div style={{ fontSize: '.8rem', color: '#94a3b8' }}>© 2026 DrivePortz. All rights reserved.</div>
-            <BetaFooterNote />
           </div>
         </footer>
         

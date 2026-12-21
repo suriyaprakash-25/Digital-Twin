@@ -662,8 +662,14 @@ async function integrationTests() {
     let sessionCookie = null;
     let accessToken = null;
 
-    await test('Login sets an httpOnly session cookie and returns only a short-lived access token', async () => {
+    await test('Login rejects missing Terms & Conditions acceptance', async () => {
       const r = await call('POST', '/api/auth/login', { body: { email: 'cookie@driveportz-test.in', password: 'Cookie123' } });
+      assert.strictEqual(r.status, 400);
+      assert.strictEqual(r.json.code, 'VALIDATION_ERROR');
+    });
+
+    await test('Login sets an httpOnly session cookie and returns only a short-lived access token', async () => {
+      const r = await call('POST', '/api/auth/login', { body: { email: 'cookie@driveportz-test.in', password: 'Cookie123', termsAccepted: true, privacyAccepted: true } });
       assert.strictEqual(r.status, 200, r.text);
       const setCookie = r.headers.get('set-cookie') || '';
       assert.match(setCookie, /dp_session=/);

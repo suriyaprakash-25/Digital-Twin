@@ -388,6 +388,15 @@ async function runTests() {
       assert.strictEqual(res.json.code, 'VALIDATION_ERROR');
     });
 
+    await check('POST /api/auth/login rejects requests without Terms & Conditions acceptance (400)', async () => {
+      const res = await request(baseUrl, 'POST', '/api/auth/login', {
+        body: { email: 'user@example.com', password: 'Password123' },
+      });
+      assert.strictEqual(res.status, 400, `Expected 400, got ${res.status}: ${JSON.stringify(res.json)}`);
+      assert.strictEqual(res.json.code, 'VALIDATION_ERROR');
+      assert.match(res.json.message, /Terms & Conditions/i);
+    });
+
     await check('GET /api/health/live reports UP', async () => {
       const res = await request(baseUrl, 'GET', '/api/health/live');
       assert.strictEqual(res.status, 200);

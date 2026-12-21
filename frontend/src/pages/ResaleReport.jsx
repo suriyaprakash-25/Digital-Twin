@@ -266,7 +266,7 @@ const ResaleReport = () => {
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-black text-teal-700 uppercase tracking-wider">
                                 <Sparkles className="h-3.5 w-3.5" /> Coming Soon
                             </span>
-                            <span className="text-xs font-bold text-slate-500">Free resale report active during beta</span>
+                            <span className="text-xs font-bold text-slate-500">Free resale report available</span>
                         </div>
                         <h2 className="text-2xl font-extrabold text-slate-900">Premium Vehicle Report</h2>
                         <p className="text-sm sm:text-base text-slate-600 leading-relaxed">

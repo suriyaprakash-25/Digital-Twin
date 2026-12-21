@@ -149,7 +149,7 @@ const AddVehicle = () => {
                         <h2 className="text-sm md:text-xl font-bold text-slate-800">Identity Details</h2>
                     </div>
                     <div className="p-3 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-6">
-                        {renderInputGroup("Vehicle Number *", "vehicleNumber", "text", <Hash className="h-4 w-4 md:h-5 md:w-5" />, "e.g. MH12AB1234", null, { required: true })}
+                        {renderInputGroup("Vehicle Number *", "vehicleNumber", "text", <Hash className="h-4 w-4 md:h-5 md:w-5" />, "e.g. TN01AB1234", null, { required: true })}
                         {renderInputGroup("Vehicle Type", "vehicleType", "text", <Layers className="h-4 w-4 md:h-5 md:w-5" />, "", ["Commercial", "Car", "Bike", "Truck"])}
                         {renderInputGroup("Brand", "brand", "text", <Tag className="h-4 w-4 md:h-5 md:w-5" />, "e.g. Honda")}
                         {renderInputGroup("Model Name *", "model", "text", <Car className="h-4 w-4 md:h-5 md:w-5" />, "e.g. City", null, { required: true })}
@@ -158,7 +158,7 @@ const AddVehicle = () => {
                         {renderInputGroup("Color", "color", "text", <Tag className="h-4 w-4 md:h-5 md:w-5" />, "e.g. Lunar Silver")}
                         {renderInputGroup("Manufacturing Year *", "year", "number", <Calendar className="h-4 w-4 md:h-5 md:w-5" />, "e.g. 2021", null, { required: true, min: "1900", max: new Date().getFullYear() + 1 })}
                         {renderInputGroup("Registration Date", "registrationDate", "date", <Calendar className="h-4 w-4 md:h-5 md:w-5" />)}
-                        {renderInputGroup("Registered RTO", "registeredRTO", "text", <CheckCircle className="h-4 w-4 md:h-5 md:w-5" />, "e.g. Pune RTO")}
+                        {renderInputGroup("Registered RTO", "registeredRTO", "text", <CheckCircle className="h-4 w-4 md:h-5 md:w-5" />, "e.g. Chennai RTO")}
                     </div>
                 </div>
 

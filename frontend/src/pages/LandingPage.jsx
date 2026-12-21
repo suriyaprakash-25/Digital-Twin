@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef, lazy, Suspense } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import BetaBanner, { BetaFooterNote } from '../components/common/BetaBanner';
 import { motion as Motion } from 'framer-motion';
 import SEO from '../components/SEO';
 import { useAuth } from '../context/authContextCore';
@@ -279,10 +278,9 @@ const LandingPage = () => {
       >
 
         {/* ════════════════════════════════
-           NAVBAR & GLOBAL BETA BANNER
+           NAVBAR
       ════════════════════════════════ */}
         <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 999 }}>
-          <BetaBanner />
           <nav style={{
             paddingTop: '6px', paddingBottom: '0px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             background: scrolled ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)',
@@ -899,10 +897,6 @@ const LandingPage = () => {
               <div style={{ position: 'absolute', width: 420, height: 420, borderRadius: '50%', background: 'radial-gradient(circle,rgba(13,148,136,.07) 0%,transparent 70%)', top: -170, right: -100, pointerEvents: 'none' }} />
               <div style={{ position: 'absolute', width: 320, height: 320, borderRadius: '50%', background: 'radial-gradient(circle,rgba(124,58,237,.06) 0%,transparent 70%)', bottom: -110, left: -60, pointerEvents: 'none' }} />
               <div className="relative z-10">
-                <div className="inline-flex items-center gap-2 bg-teal-50 border border-teal-200 rounded-full px-4 py-1 mb-6">
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#0d9488', display: 'inline-block', animation: 'dotPulse 2s ease-in-out infinite' }} />
-                  <span style={{ fontSize: '.7rem', fontWeight: 700, color: '#0d9488', letterSpacing: '.08em' }}>BETA: ALL FEATURES FREE</span>
-                </div>
                 <h2 className="text-2xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight mb-4 text-slate-900">
                   Start Protecting Your <span className="shimmer-text">Vehicle Today</span>
                 </h2>
@@ -968,10 +962,9 @@ const LandingPage = () => {
             </div>
           </div>
 
-          {/* Bottom copyright & beta notice */}
+          {/* Bottom copyright */}
           <div className="max-w-7xl mx-auto border-t border-slate-200 mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center md:text-left">
             <div style={{ fontSize: '.8rem', color: '#94a3b8' }}>© 2026 DrivePortz. All rights reserved.</div>
-            <BetaFooterNote />
           </div>
         </footer>
 

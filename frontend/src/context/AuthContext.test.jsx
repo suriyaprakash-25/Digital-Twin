@@ -94,4 +94,20 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(screen.getByText('status:anonymous user:- role:-')).toBeTruthy());
     expect(getAccessToken()).toBeNull();
   });
+
+  it('retries session restore once on transient 503 before logging out', async () => {
+    const token = fakeAccessToken();
+    let attempts = 0;
+    mockApi((req) => {
+      if (!isSession(req)) return null;
+      attempts += 1;
+      if (attempts === 1) return { status: 503, data: { message: 'Service Unavailable' } };
+      return { data: { success: true, token, user: { name: 'RetryUser', role: 'USER' } } };
+    });
+
+    renderProvider();
+    await waitFor(() => expect(screen.getByText('status:authenticated user:RetryUser role:USER')).toBeTruthy(), { timeout: 3000 });
+    expect(attempts).toBe(2);
+    expect(getAccessToken()).toBe(token);
+  });
 });

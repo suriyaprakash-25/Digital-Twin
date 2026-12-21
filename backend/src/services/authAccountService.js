@@ -73,14 +73,22 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
   }
 
   async function login(body = {}, res) {
-    const { email, password } = body;
+    const { email, password, termsAccepted, privacyAccepted } = body;
     if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return makeHttpResponse(400, errBody('Email and password are required', 'VALIDATION_ERROR'));
     }
+    if (termsAccepted !== true || privacyAccepted !== true) {
+      return makeHttpResponse(400, errBody('You must accept the Terms & Conditions and Privacy Policy before signing in.', 'VALIDATION_ERROR'));
+    }
 
-    const user = await resolveRepos().users.findByEmailExactOrLower(email);
+    const r = resolveRepos();
+    const user = await r.users.findByEmailExactOrLower(email);
     if (!user || !(await auth.verifyPassword(password, user.password)) || user.isDisabled === true) {
       return makeHttpResponse(401, errBody(GENERIC_LOGIN_ERROR, 'INVALID_CREDENTIALS'));
+    }
+
+    if (user.termsAccepted !== true || user.privacyAccepted !== true) {
+      await r.users.updateFieldsById(user._id, auth.legalAcceptanceFields(now()));
     }
 
     return makeHttpResponse(200, {
@@ -237,12 +245,13 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
     const photoUrl = googlePayload.picture || null;
     const r = resolveRepos();
 
+    if (termsAccepted !== true || privacyAccepted !== true) {
+      return makeHttpResponse(400, errBody('You must accept the Terms & Conditions and Privacy Policy before signing in.', 'VALIDATION_ERROR'));
+    }
+
     let user = await r.users.findByEmailExactOrLower(email);
     const isNewUser = !user;
     if (isNewUser) {
-      if (termsAccepted !== true || privacyAccepted !== true) {
-        return makeHttpResponse(400, errBody('You must accept the Terms & Conditions and Privacy Policy before registration.', 'VALIDATION_ERROR'));
-      }
       user = {
         name: asString(googlePayload.name || googlePayload.given_name, { maxLength: 100 }) || 'Google User',
         email,
@@ -251,7 +260,7 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
         photoUrl,
         tokenVersion: 0,
         createdAt: now(),
-        ...auth.legalAcceptanceFields(),
+        ...auth.legalAcceptanceFields(now()),
       };
       try {
         const result = await r.users.createUser(user);
@@ -260,6 +269,8 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
         if (!e || e.code !== 11000) throw e;
         user = await r.users.findByEmailExactOrLower(email);
       }
+    } else if (user.termsAccepted !== true || user.privacyAccepted !== true) {
+      await r.users.updateFieldsById(user._id, auth.legalAcceptanceFields(now()));
     }
     if (user.isDisabled === true) {
       return makeHttpResponse(401, errBody(GENERIC_LOGIN_ERROR, 'INVALID_CREDENTIALS'));

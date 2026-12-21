@@ -51,7 +51,6 @@ test.describe('cross-role Free Beta booking, service summary, and waitlist journ
 
   test('1. owner signs in and adds a vehicle', async () => {
     await loginViaUi(owner, ACCOUNTS.owner);
-    await expect(owner.getByText('DrivePortz is now in Free Beta! Explore all features at no cost.')).toBeVisible();
     await openFromSidebar(owner, 'Add Vehicle', '/add-vehicle');
     await expect(owner.getByRole('heading', { name: 'Register Vehicle' })).toBeVisible();
 
@@ -74,7 +73,7 @@ test.describe('cross-role Free Beta booking, service summary, and waitlist journ
 
   test('2. owner requests a free booking for the seeded garage service', async () => {
     await openFromSidebar(owner, 'Garages', '/marketplace');
-    await expect(owner.getByText('Booking is completely free during DrivePortz Beta. Pay the garage directly for services at the garage.')).toBeVisible();
+    await expect(owner.getByText('Booking is completely free. Pay the garage directly for services at the garage.')).toBeVisible();
     const vehicleSelect = owner.getByLabel('Vehicle', { exact: true });
     await expect(vehicleSelect.locator('option', { hasText: VEHICLE_NUMBER })).toHaveCount(1);
     await vehicleSelect.selectOption({ label: VEHICLE_NUMBER });
@@ -92,7 +91,7 @@ test.describe('cross-role Free Beta booking, service summary, and waitlist journ
 
   test('3. garage accepts, starts and completes the booking without online payment collection', async () => {
     await loginViaUi(garage, ACCOUNTS.garage);
-    await expect(garage.getByText('DrivePortz Beta: No platform commission or online payment collection. Customers pay you directly at your garage.')).toBeVisible();
+    await expect(garage.getByText('No platform commission or online payment collection. Customers pay you directly at your garage.')).toBeVisible();
     await expect(garage.getByRole('heading', { name: 'Booking Requests' })).toBeVisible();
 
     const [accepted] = await Promise.all([
@@ -145,7 +144,7 @@ test.describe('cross-role Free Beta booking, service summary, and waitlist journ
     await owner.goto(`/service-history/${vehicleId}`);
     await expect(owner.getByText(invoiceNumber)).toBeVisible();
     await expect(owner.getByRole('button', { name: /Pay/i })).toHaveCount(0);
-    await expect(owner.getByText('Online payments are unavailable during the free beta. Please pay the garage directly.')).toBeVisible();
+    await expect(owner.getByText('Online payments are unavailable. Please pay the garage directly.')).toBeVisible();
 
     // Backend enforces payment lock even if called directly.
     const blocked = await owner.evaluate(async (apiUrl) => {
