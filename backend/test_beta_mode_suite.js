@@ -513,6 +513,34 @@ async function runTests() {
 
       const providerDefault = new ProductionEmailProvider({ user: 'driveportz3@gmail.com' });
       assert.strictEqual(providerDefault.fromEmail, 'driveportz3@gmail.com');
+
+      const spacedPassProvider = new ProductionEmailProvider({
+        host: 'smtp.gmail.com',
+        port: 587,
+        user: ' driveportz3@gmail.com ',
+        pass: 'abcd efgh ijkl mnop',
+      });
+      assert.ok(spacedPassProvider.transporter, 'ProductionEmailProvider must strip spaces from Gmail app password');
+
+      const failingNotifier = createNotificationNotifier({
+        resolveDb: () => fakeDb,
+        getConfig: () => ({
+          frontendUrl: 'https://www.driveportz.com',
+          smtp: { user: 'driveportz3@gmail.com', fromEmail: 'driveportz3@gmail.com' },
+        }),
+        firebaseInit: () => null,
+        dispatchEmail: async () => { throw new Error('Invalid login: 535-5.7.8 Username and Password not accepted'); },
+      });
+      const failRes = await failingNotifier.notifyUser('user-mail-1', {
+        title: 'Failed Mail Check',
+        body: 'Website notification must still succeed',
+        awaitEmail: true,
+      });
+      assert.strictEqual(failRes.stored, true);
+      assert.strictEqual(failRes.emailResult.sent, false);
+      const latestStored = storedNotifications[storedNotifications.length - 1];
+      assert.strictEqual(latestStored.emailSent, false);
+      assert.match(latestStored.emailError, /535-5\.7\.8/);
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));

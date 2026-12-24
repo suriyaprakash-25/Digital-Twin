@@ -199,12 +199,35 @@ function createNotificationNotifier({
       frontendUrl: cfg.frontendUrl,
     });
 
-    const mailResult = await dispatchEmail({
-      to: recipient.email,
-      subject: mail.subject,
-      text: mail.text,
-      html: mail.html,
-    });
+    let mailResult;
+    try {
+      mailResult = await dispatchEmail({
+        to: recipient.email,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+      });
+    } catch (err) {
+      const errorMessage = String(err && err.message ? err.message : err).slice(0, 240);
+      console.error('Notification email delivery failed:', { userId: String(userId), to: recipient.email, error: errorMessage });
+      if (notification?.id) {
+        try {
+          const filter = ObjectId.isValid(String(notification.id))
+            ? { _id: new ObjectId(String(notification.id)) }
+            : { _id: notification.id };
+          await notifications.updateOne(filter, {
+            $set: {
+              emailSent: false,
+              emailRecipient: String(recipient.email),
+              emailError: errorMessage,
+            }
+          });
+        } catch {
+          // Non-fatal if DB closed during shutdown/tests
+        }
+      }
+      throw err;
+    }
 
     if (mailResult && mailResult.success !== false && notification?.id) {
       try {

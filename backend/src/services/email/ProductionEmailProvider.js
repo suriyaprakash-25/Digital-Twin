@@ -7,17 +7,22 @@ const EmailProvider = require('./EmailProvider');
 class ProductionEmailProvider extends EmailProvider {
   constructor(smtpConfig = {}) {
     super('ProductionEmailProvider');
-    this.fromEmail = smtpConfig.fromEmail || smtpConfig.user || 'driveportz3@gmail.com';
+    const host = String(smtpConfig.host || '').trim();
+    const user = String(smtpConfig.user || '').trim();
+    const pass = String(smtpConfig.pass || '').replace(/\s+/g, '');
+    const fromEmail = String(smtpConfig.fromEmail || '').trim();
+
+    this.fromEmail = fromEmail || user || 'driveportz3@gmail.com';
     this.transporter = null;
 
-    if (smtpConfig.host && smtpConfig.user && smtpConfig.pass && smtpConfig.user !== 'your-email@gmail.com') {
+    if (host && user && pass && user !== 'your-email@gmail.com') {
       this.transporter = nodemailer.createTransport({
-        host: smtpConfig.host,
+        host,
         port: Number(smtpConfig.port) || 587,
         secure: Number(smtpConfig.port) === 465,
         auth: {
-          user: smtpConfig.user,
-          pass: smtpConfig.pass
+          user,
+          pass
         },
         connectionTimeout: 5000,
         greetingTimeout: 5000,
