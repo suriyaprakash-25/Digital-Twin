@@ -145,6 +145,7 @@ async function dispatchFinancialNotification({
       await notifyUser(recipientId, {
         title,
         body,
+        skipEmail: true, // Financial template email is dispatched right below
         data: {
           ...data,
           type: event,

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { apiRequest, apiUpload, getErrorMessage } from '../../utils/api';
 import { getPhotoUrl } from '../../utils/imageUrl';
+import { formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../../utils/imageCompression';
 import { useToast } from '../../context/toastContextCore';
 
 /**
@@ -25,6 +26,12 @@ const GalleryManager = ({ photos, onChange }) => {
   const handleUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0 || uploading) return;
+    const oversized = files.find((f) => f.size > MAX_UPLOAD_BYTES);
+    if (oversized) {
+      showToast(`"${oversized.name}" is ${formatFileSize(oversized.size)}. Maximum allowed image size is ${MAX_UPLOAD_LABEL} — please resize it and upload again.`, 'error');
+      if (inputRef.current) inputRef.current.value = '';
+      return;
+    }
     setUploading(true);
     try {
       const formData = new FormData();
@@ -89,6 +96,9 @@ const GalleryManager = ({ photos, onChange }) => {
         aria-label="Upload shop photos"
         onChange={handleUpload}
       />
+      <p className="col-span-full text-[11px] text-slate-500">
+        Max image size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> per photo (JPG, PNG, WEBP, GIF, HEIC).
+      </p>
     </div>
   );
 };

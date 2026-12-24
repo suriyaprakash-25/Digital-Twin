@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Car, Bell, CheckCircle2, XCircle, Info, ChevronRight, Activity, CalendarClock, Loader2, QrCode, ShieldAlert, Sparkles } from 'lucide-react';
+import { Car, Bell, CheckCircle2, XCircle, Info, ChevronRight, Activity, CalendarClock, Loader2, QrCode, ShieldAlert, Sparkles, Mail } from 'lucide-react';
 import { apiGet, apiPatch, apiPost, getErrorMessage } from '../utils/api';
 import { statusMeta } from '../utils/statusMeta';
 import { useAsync } from '../hooks/useAsync';
+import { useAuth } from '../context/authContextCore';
 import { useToast } from '../context/toastContextCore';
 import ErrorState from '../components/common/ErrorState';
 import ProvideInfoModal from '../components/dashboard/ProvideInfoModal';
@@ -33,6 +34,7 @@ const EMPTY = { vehicles: [], bookings: [], notifications: [], pendingTransfers:
 
 const UserDashboard = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { showError } = useToast();
   const { data, error, loading, refetch } = useAsync(loadDashboard, []);
   const { vehicles, bookings, notifications, pendingTransfers, reminders, waitlistEntries } = data || EMPTY;
@@ -212,11 +214,19 @@ const UserDashboard = () => {
         {/* Notifications Section */}
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl md:rounded-3xl p-4 md:p-8 shadow-sm">
           <div className="flex items-center justify-between mb-4 md:mb-6">
-            <h2 className="text-base md:text-xl font-extrabold text-slate-900 flex items-center gap-2">
-              <Bell className="w-4 h-4 md:w-5 md:h-5 text-teal-600" />
-              Recent Activity
-            </h2>
-            <div className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-teal-50 flex items-center justify-center">
+            <div>
+              <h2 className="text-base md:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                <Bell className="w-4 h-4 md:w-5 md:h-5 text-teal-600" />
+                Recent Activity
+              </h2>
+              {user?.email && (
+                <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] md:text-xs font-medium text-slate-500">
+                  <Mail className="w-3.5 h-3.5 text-teal-600 shrink-0" aria-hidden="true" />
+                  <span>Also sent to <span className="font-semibold text-slate-700">{user.email}</span></span>
+                </p>
+              )}
+            </div>
+            <div className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-teal-50 flex items-center justify-center shrink-0">
               <Activity className="w-3.5 h-3.5 md:w-4 md:h-4 text-teal-600" />
             </div>
           </div>
@@ -261,7 +271,14 @@ const UserDashboard = () => {
                       <Icon className={`w-4 h-4 md:w-5 md:h-5 ${iconColor} group-hover:scale-110 transition-transform`} />
                     </div>
                     <div>
-                      <div className="text-xs md:text-sm font-bold text-slate-900">{n.title}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs md:text-sm font-bold text-slate-900">{n.title}</span>
+                        {n.emailSent && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-semibold">
+                            <Mail className="w-2.5 h-2.5" aria-hidden="true" /> Emailed
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs md:text-sm text-slate-655 mt-1 leading-snug">{n.body}</div>
                     </div>
                   </NotificationItem>

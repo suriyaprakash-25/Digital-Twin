@@ -135,7 +135,7 @@ const ScreenshotUploader = ({ file, previewUrl, onChange, onRemove, disabled = f
               <span className="text-teal-600 hover:underline">Click to upload</span> or drag & drop screenshot
             </p>
             <p className="text-[10px] text-slate-400 mt-0.5">
-              Helpful for bug reports, UI suggestions & issue context
+              Max image size: <span className="font-semibold text-slate-600">5 MB</span> (PNG, JPG, WEBP)
             </p>
           </div>
           <input

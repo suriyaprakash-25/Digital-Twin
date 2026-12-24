@@ -9,6 +9,7 @@ import {
     AlertCircle, 
     FileText, 
     Clock,
+    Mail,
     X
 } from 'lucide-react';
 import { apiGet, apiPatch } from '../../utils/api';
@@ -17,7 +18,7 @@ import { useAuth } from '../../context/authContextCore';
 import { ROLES } from '../../utils/roles';
 
 const NotificationBell = () => {
-    const { role } = useAuth();
+    const { user, role } = useAuth();
     const [isOpen, setIsOpen] = useState(false);
     useEscapeKey(() => setIsOpen(false), isOpen);
     const navigate = useNavigate();
@@ -149,24 +150,32 @@ const NotificationBell = () => {
             {isOpen && (
                 <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] sm:max-w-none bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-100 py-3 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-right overflow-hidden">
                     {/* Header */}
-                    <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-extrabold text-slate-900">Notifications</h3>
+                    <div className="px-4 py-2 border-b border-slate-100">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-sm font-extrabold text-slate-900">Notifications</h3>
+                                {unreadCount > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-700 border border-teal-200">
+                                        {unreadCount} new
+                                    </span>
+                                )}
+                            </div>
                             {unreadCount > 0 && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-50 text-teal-700 border border-teal-200">
-                                    {unreadCount} new
-                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleMarkAllRead}
+                                    className="text-[11px] font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1 transition-colors"
+                                >
+                                    <CheckCheck className="h-3.5 w-3.5" />
+                                    Mark all read
+                                </button>
                             )}
                         </div>
-                        {unreadCount > 0 && (
-                            <button
-                                type="button"
-                                onClick={handleMarkAllRead}
-                                className="text-[11px] font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1 transition-colors"
-                            >
-                                <CheckCheck className="h-3.5 w-3.5" />
-                                Mark all read
-                            </button>
+                        {user?.email && (
+                            <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500 truncate" title={user.email}>
+                                <Mail className="h-3 w-3 text-teal-600 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Also sent to <span className="font-semibold text-slate-700">{user.email}</span></span>
+                            </p>
                         )}
                     </div>
 
@@ -200,8 +209,13 @@ const NotificationBell = () => {
                                         <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">
                                             {notif.body}
                                         </p>
-                                        <span className="text-[10px] text-slate-400 mt-1 block">
-                                            {notif.createdAt ? new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' }) : ''}
+                                        <span className="text-[10px] text-slate-400 mt-1 flex items-center gap-1.5">
+                                            <span>{notif.createdAt ? new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' }) : ''}</span>
+                                            {notif.emailSent && (
+                                                <span className="inline-flex items-center gap-0.5 text-teal-600 font-semibold">
+                                                    &bull; <Mail className="h-2.5 w-2.5" aria-hidden="true" /> Emailed
+                                                </span>
+                                            )}
                                         </span>
                                     </div>
                                 </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiDelete, apiGet, apiUpload, getErrorMessage } from '../utils/api';
-import { compressImageFile } from '../utils/imageCompression';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/imageCompression';
 import { Camera, UploadCloud } from 'lucide-react';
 import { getPhotoUrl } from '../utils/imageUrl';
 
@@ -52,6 +52,10 @@ export default function MediaManager({ entityId, entityType, category, readOnly 
     const formData = new FormData();
     try {
       const preparedFile = await compressImageFile(file);
+      if (preparedFile.size > MAX_UPLOAD_BYTES) {
+        setError(`Image is too large (${formatFileSize(preparedFile.size)}). Maximum allowed size is ${MAX_UPLOAD_LABEL} — please resize it and upload again.`);
+        return;
+      }
       formData.append('file', preparedFile);
       formData.append('entityId', entityId);
       formData.append('entityType', entityType);
@@ -123,31 +127,36 @@ export default function MediaManager({ entityId, entityType, category, readOnly 
       </div>
 
       {!readOnly && (
-        <div className="flex flex-wrap items-center gap-2 mt-3">
-          <label className={`flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white hover:bg-slate-50 transition-colors text-slate-700 shadow-sm ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
-            <UploadCloud className="w-4 h-4 text-teal-600" />
-            <span className="text-xs font-bold">{uploading ? 'Uploading...' : 'Upload File'}</span>
-            <input 
-              type="file" 
-              className="hidden" 
-              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" 
-              onChange={handleFileUpload}
-              disabled={uploading}
-            />
-          </label>
+        <div className="mt-3 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white hover:bg-slate-50 transition-colors text-slate-700 shadow-sm ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
+              <UploadCloud className="w-4 h-4 text-teal-600" />
+              <span className="text-xs font-bold">{uploading ? 'Uploading...' : 'Upload File'}</span>
+              <input 
+                type="file" 
+                className="hidden" 
+                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" 
+                onChange={handleFileUpload}
+                disabled={uploading}
+              />
+            </label>
 
-          <label className={`flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white hover:bg-slate-50 transition-colors text-slate-700 shadow-sm ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
-            <Camera className="w-4 h-4 text-teal-600" />
-            <span className="text-xs font-bold">{uploading ? 'Uploading...' : 'Take Photo'}</span>
-            <input 
-              type="file" 
-              className="hidden" 
-              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" 
-              capture="environment"
-              onChange={handleFileUpload}
-              disabled={uploading}
-            />
-          </label>
+            <label className={`flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-xl cursor-pointer bg-white hover:bg-slate-50 transition-colors text-slate-700 shadow-sm ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}>
+              <Camera className="w-4 h-4 text-teal-600" />
+              <span className="text-xs font-bold">{uploading ? 'Uploading...' : 'Take Photo'}</span>
+              <input 
+                type="file" 
+                className="hidden" 
+                accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" 
+                capture="environment"
+                onChange={handleFileUpload}
+                disabled={uploading}
+              />
+            </label>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Max image size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> per image (JPG, PNG, WEBP, GIF, HEIC).
+          </p>
         </div>
       )}
     </div>
