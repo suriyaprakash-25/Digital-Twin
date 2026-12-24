@@ -17,6 +17,9 @@ const { createInvoiceCommandService } = require('./src/services/invoices/invoice
 const { calculateVehicleHealth } = require('./src/routes/health');
 const { validateWaitlistInput, createResaleWaitlistService, WAITLIST_SUCCESS_MESSAGE } = require('./src/models/ResaleWaitlist');
 const { createNotificationNotifier } = require('./src/services/notifications');
+const { createBookingServices } = require('./src/services/bookings');
+const { createOwnershipTransferService } = require('./src/services/ownership/ownershipTransferService');
+const { createDisputeCommandService } = require('./src/services/disputes/disputeCommandService');
 const ProductionEmailProvider = require('./src/services/email/ProductionEmailProvider');
 const { app } = require('./server');
 
@@ -541,6 +544,178 @@ async function runTests() {
       const latestStored = storedNotifications[storedNotifications.length - 1];
       assert.strictEqual(latestStored.emailSent, false);
       assert.match(latestStored.emailError, /535-5\.7\.8/);
+    });
+
+    await check('All booking, service completion, ownership transfer, and dispute notifications dispatch distinct emails and mark emailSent', async () => {
+      const notifDocs = [];
+      const emailLog = [];
+      const uCustomer = { _id: 'cust-1', name: 'Customer One', email: 'customer1@example.com', phone: '9000000001', isDisabled: false };
+      const uGarage = { _id: 'garage-u1', name: 'Garage Owner', email: 'garage1@example.com', phone: '9000000002', isDisabled: false };
+      const uBuyer = { _id: 'buyer-1', name: 'Buyer One', email: 'buyer1@example.com', phone: '9000000003', isDisabled: false };
+      const userMap = new Map([uCustomer, uGarage, uBuyer].map((u) => [u._id, u]));
+      const fakeDb = {
+        collection: (name) => {
+          if (name === 'deviceTokens') return { createIndex: async () => {}, find: () => ({ project: () => ({ toArray: async () => [] }) }) };
+          if (name === 'notifications') return {
+            createIndex: async () => {},
+            insertOne: async (doc) => { const d = { _id: `n-${notifDocs.length + 1}`, ...doc }; notifDocs.push(d); return { insertedId: d._id }; },
+            updateOne: async (f, u) => { const d = notifDocs.find((x) => String(x._id) === String(f._id)); if (d && u.$set) Object.assign(d, u.$set); },
+          };
+          if (name === 'users') return {
+            findOne: async (f) => {
+              const clauses = f.$or || [f];
+              for (const c of clauses) {
+                if (c._id && userMap.has(String(c._id))) return userMap.get(String(c._id));
+              }
+              return null;
+            },
+          };
+          if (name === 'notification_preferences') return { findOne: async () => null };
+          throw new Error(`Unexpected collection: ${name}`);
+        },
+      };
+
+      const pendingDeferPromises = [];
+      const notifier = createNotificationNotifier({
+        resolveDb: () => fakeDb,
+        getConfig: () => ({ frontendUrl: 'https://www.driveportz.com', smtp: { user: 'driveportz3@gmail.com', fromEmail: 'driveportz3@gmail.com' } }),
+        firebaseInit: () => null,
+        dispatchEmail: async (mail) => { emailLog.push(mail); return { success: true, messageId: `m-${emailLog.length}` }; },
+        defer: (fn) => { pendingDeferPromises.push(Promise.resolve().then(fn)); },
+      });
+
+      const directSendEmail = async (mail) => { emailLog.push(mail); return { success: true, messageId: `d-${emailLog.length}` }; };
+      const flush = async () => { await new Promise((r) => setImmediate(r)); await Promise.all(pendingDeferPromises.splice(0)); };
+
+      const bookingsStore = [];
+      const bookingRepos = {
+        users: {
+          findById: async (id) => userMap.get(String(id)) || null,
+          findOne: async (f) => userMap.get(String(f?._id)) || null,
+        },
+        garages: {
+          findActiveById: async () => ({ _id: 'g1', ownerUserId: 'garage-u1', name: 'car24x', isActive: true, maxCapacity: 10 }),
+          findByOwner: async () => ({ _id: 'g1', ownerUserId: 'garage-u1', name: 'car24x', isActive: true, maxCapacity: 10 }),
+          findById: async () => ({ _id: 'g1', ownerUserId: 'garage-u1', name: 'car24x', isActive: true, maxCapacity: 10 }),
+          findOne: async () => ({ _id: 'g1', ownerUserId: 'garage-u1', name: 'car24x', isActive: true, maxCapacity: 10 }),
+        },
+        garageServices: { findBookable: async () => ({ _id: 's1', garageId: 'g1', title: 'Car wash', price: 500, durationMins: 30 }) },
+        vehicles: {
+          findOne: async () => ({ _id: '507f1f77bcf86cd799439011', ownerId: 'cust-1', brand: 'Suzuki', model: 'Vitara', vehicleNumber: 'TN35AD3313', currentOdometerKm: 1000 }),
+          findById: async () => ({ _id: '507f1f77bcf86cd799439011', ownerId: 'cust-1', brand: 'Suzuki', model: 'Vitara', vehicleNumber: 'TN35AD3313', currentOdometerKm: 1000 }),
+          raiseOdometer: async () => {},
+        },
+        bookings: {
+          create: async (doc) => { const b = { _id: 'b-1', ...doc }; bookingsStore.push(b); return { insertedId: b._id }; },
+          findOwnedByGarage: async (id) => bookingsStore.find((b) => String(b._id) === String(id)) || null,
+          findOwnedByUser: async (id) => bookingsStore.find((b) => String(b._id) === String(id)) || null,
+          findById: async (id) => bookingsStore.find((b) => String(b._id) === String(id)) || null,
+          compareAndSetStatus: async (id, from, { to, timelineEntry, at }) => {
+            const b = bookingsStore.find((x) => String(x._id) === String(id) && x.status === from);
+            if (!b) return null;
+            b.status = to; b.updatedAt = at; b.timeline.push(timelineEntry);
+            return b;
+          },
+          markCompleted: async (id) => { const b = bookingsStore.find((x) => String(x._id) === String(id)); if (!b) return false; b.status = 'COMPLETED'; return true; },
+        },
+        serviceRecords: {
+          findById: async () => null,
+          findByBookingId: async () => null,
+          insertRecord: async () => ({ insertedId: 'svc-done-1' }),
+          upsertInvoice: async () => {},
+        },
+        payments: { updateOne: async () => {} },
+      };
+
+      const { bookings: bookingSvc } = createBookingServices({
+        repos: bookingRepos,
+        notifyUser: notifier.notifyUser,
+        recordEmailDelivery: notifier.recordEmailDelivery,
+        sendEmail: directSendEmail,
+        sendSms: async () => {},
+        capacity: { hasFreeSlot: async () => true, withReservedSlot: async (_g, fn) => fn() },
+      });
+
+      const { id: bId } = await bookingSvc.createBooking(
+        { id: 'cust-1', name: 'Customer One', email: 'customer1@example.com' },
+        { garageId: 'g1', serviceId: 's1', vehicleId: '507f1f77bcf86cd799439011' }
+      );
+      await flush();
+      await bookingSvc.updateStatusByGarage('garage-u1', bId, 'ACCEPTED');
+      await bookingSvc.updateStatusByGarage('garage-u1', bId, 'IN_PROGRESS');
+      await flush();
+
+      const completionSvc = createServiceCompletionService({
+        repos: bookingRepos,
+        resolveGarageIds: async () => ['g1', 'garage-u1'],
+        createTaxSnapshot: async ({ subtotalPaise }) => ({ subtotalPaise, taxRate: 18, cgstPaise: 0, sgstPaise: 0, totalTaxPaise: 0, grandTotalPaise: subtotalPaise }),
+        nextInvoiceNumber: async () => 'DP-INV-2026-000100',
+        logAudit: async () => {},
+        notifyUser: notifier.notifyUser,
+      });
+      await completionSvc.completeService({
+        user: { id: 'garage-u1', role: 'GARAGE' },
+        input: { bookingId: bId, odometerKm: 1200, laborCharges: 500, serviceType: 'Car wash' },
+      });
+      await flush();
+
+      const transferSvc = createOwnershipTransferService({
+        repos: {
+          vehicles: { findActiveById: async () => ({ _id: '507f1f77bcf86cd799439011', ownerId: 'cust-1', brand: 'Suzuki', model: 'Vitara', vehicleNumber: 'TN35AD3313' }) },
+          users: { findOne: async () => uBuyer },
+          transfers: {
+            findPendingForVehicle: async () => null,
+            insertPending: async () => ({ insertedId: 'tr-1' }),
+          },
+          bookings: { count: async () => 0 },
+        },
+        notifyUser: notifier.notifyUser,
+        isOwner: () => true,
+      });
+      await transferSvc.initiateTransfer({ id: 'cust-1', name: 'Customer One', email: 'customer1@example.com' }, { vehicleId: '507f1f77bcf86cd799439011', buyerEmail: 'buyer1@example.com' });
+      await flush();
+
+      const disputeSvc = createDisputeCommandService({
+        repos: {
+          payments: { findOne: async () => ({ _id: 'p1', userId: 'cust-1', garageId: 'g1', amount: 500, status: 'PAID', invoiceNumber: 'DP-INV-2026-000100' }) },
+          disputes: {
+            findActiveForPayment: async () => null,
+            create: async () => ({ insertedId: 'disp-1' }),
+            findByIdOrNumber: async () => ({ _id: 'disp-1', disputeNumber: 'DP-DIS-2026-000001', userId: 'cust-1', garageId: 'g1', status: 'OPEN' }),
+            transitionFrom: async () => ({ _id: 'disp-1', status: 'OPEN' }),
+            claimResolution: async () => true,
+            finalizeResolution: async () => ({ _id: 'disp-1', status: 'RESOLVED' }),
+          },
+          disputeEvents: { append: async () => {} },
+          garages: { findById: async () => ({ _id: 'g1', ownerUserId: 'garage-u1' }) },
+          serviceRecords: { findById: async () => null },
+        },
+        queries: {
+          requireDispute: async () => ({ _id: 'disp-1', disputeNumber: 'DP-DIS-2026-000001', userId: 'cust-1', garageId: 'g1', status: 'OPEN' }),
+          isDisputeGarage: async () => true,
+        },
+        storage: { persistUploadedFile: async () => {}, deletePersistedFile: async () => {}, removeTemporaryFile: () => {} },
+        nextDisputeNumber: async () => 'DP-DIS-2026-000001',
+        initiateRefund: async () => ({}),
+        notifyUser: notifier.notifyUser,
+        auditLog: async () => {},
+      });
+      await disputeSvc.create({ userId: 'cust-1', input: { paymentId: 'p1', category: 'DUPLICATE_PAYMENT', disputedAmount: 100, description: 'Overcharged' } });
+      await disputeSvc.respondAsGarage({ id: 'garage-u1' }, 'disp-1', 'Checked invoice');
+      await disputeSvc.resolve({ disputeId: 'disp-1', adminId: 'admin-1', resolution: 'NO_ACTION', resolutionNote: 'Reviewed' });
+      await flush();
+
+      const subjects = emailLog.map((m) => m.subject);
+      assert.ok(subjects.includes('New Booking Request - car24x'), `Missing garage booking email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Booking requested — DrivePortz'), `Missing customer booking email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Booking Accepted — DrivePortz'), `Missing booking accepted email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Service In Progress — DrivePortz'), `Missing service in-progress email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Service Completed — DrivePortz'), `Missing service completed email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Ownership Transfer Request — DrivePortz'), `Missing ownership transfer email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('New Dispute Raised — DrivePortz'), `Missing dispute raised email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Garage Responded to Dispute — DrivePortz'), `Missing dispute response email: ${subjects.join(' | ')}`);
+      assert.ok(subjects.includes('Dispute Resolved — DrivePortz'), `Missing dispute resolved email: ${subjects.join(' | ')}`);
+      assert.ok(notifDocs.every((n) => n.emailSent === true), 'Every stored notification must record emailSent=true after dispatch');
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));

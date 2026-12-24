@@ -164,6 +164,22 @@ function createNotificationNotifier({
     return { id: String(result.insertedId), ...doc };
   }
 
+  async function recordEmailDelivery(notificationId, { sent, recipient, error } = {}) {
+    if (!notificationId) return;
+    try {
+      const { notifications } = getCollections();
+      const filter = ObjectId.isValid(String(notificationId))
+        ? { _id: new ObjectId(String(notificationId)) }
+        : { _id: notificationId };
+      const update = sent
+        ? { $set: { emailSent: true, emailRecipient: String(recipient || ''), emailSentAt: now() } }
+        : { $set: { emailSent: false, emailRecipient: String(recipient || ''), emailError: String(error || 'Email delivery failed').slice(0, 240) } };
+      await notifications.updateOne(filter, update);
+    } catch {
+      // Non-fatal if DB closed during shutdown/tests
+    }
+  }
+
   async function sendEmailForNotification(userId, notification, { title, body, data }) {
     let collections;
     try {
@@ -210,40 +226,12 @@ function createNotificationNotifier({
     } catch (err) {
       const errorMessage = String(err && err.message ? err.message : err).slice(0, 240);
       console.error('Notification email delivery failed:', { userId: String(userId), to: recipient.email, error: errorMessage });
-      if (notification?.id) {
-        try {
-          const filter = ObjectId.isValid(String(notification.id))
-            ? { _id: new ObjectId(String(notification.id)) }
-            : { _id: notification.id };
-          await notifications.updateOne(filter, {
-            $set: {
-              emailSent: false,
-              emailRecipient: String(recipient.email),
-              emailError: errorMessage,
-            }
-          });
-        } catch {
-          // Non-fatal if DB closed during shutdown/tests
-        }
-      }
+      await recordEmailDelivery(notification?.id, { sent: false, recipient: recipient.email, error: errorMessage });
       throw err;
     }
 
     if (mailResult && mailResult.success !== false && notification?.id) {
-      try {
-        const filter = ObjectId.isValid(String(notification.id))
-          ? { _id: new ObjectId(String(notification.id)) }
-          : { _id: notification.id };
-        await notifications.updateOne(filter, {
-          $set: {
-            emailSent: true,
-            emailRecipient: String(recipient.email),
-            emailSentAt: now(),
-          }
-        });
-      } catch {
-        // Non-fatal if DB closed during shutdown/tests
-      }
+      await recordEmailDelivery(notification.id, { sent: true, recipient: recipient.email });
     }
 
     return { sent: true, to: recipient.email, mailResult };
@@ -349,6 +337,7 @@ function createNotificationNotifier({
     upsertDeviceToken,
     createNotification,
     notifyUser,
+    recordEmailDelivery,
     listNotifications,
     markNotificationRead,
     markAllNotificationsRead,

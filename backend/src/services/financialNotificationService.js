@@ -1,6 +1,6 @@
 const { ObjectId } = require('mongodb');
 const { getDb } = require('../db');
-const { notifyUser } = require('./notifications');
+const { notifyUser, recordEmailDelivery } = require('./notifications');
 const { sendFinancialEmail, sendEmail } = require('./emailService');
 const { sendSms } = require('./smsService');
 const { maskValue } = require('../security/sanitizeLog');
@@ -139,10 +139,11 @@ async function dispatchFinancialNotification({
     sms: false
   };
 
+  let inAppNotificationId = null;
   // 1. In-App Notification (Always enabled for critical, or if inAppEnabled !== false)
   if (isCritical || (prefs && prefs.inAppEnabled !== false)) {
     try {
-      await notifyUser(recipientId, {
+      const notifyRes = await notifyUser(recipientId, {
         title,
         body,
         skipEmail: true, // Financial template email is dispatched right below
@@ -152,6 +153,7 @@ async function dispatchFinancialNotification({
           isCritical
         }
       });
+      inAppNotificationId = notifyRes?.notification?.id || null;
       results.inApp = true;
     } catch (err) {
       console.warn('Error sending in-app notification:', err.message);
@@ -175,9 +177,11 @@ async function dispatchFinancialNotification({
           html: `<div style="font-family: Arial, sans-serif; padding: 20px;"><h3>${title}</h3><p>${body}</p></div>`
         });
       }
+      if (inAppNotificationId) await recordEmailDelivery(inAppNotificationId, { sent: true, recipient: recipientEmail });
       results.email = true;
     } catch (err) {
       console.warn('Error sending financial email:', err.message);
+      if (inAppNotificationId) await recordEmailDelivery(inAppNotificationId, { sent: false, recipient: recipientEmail, error: err && err.message });
     }
   }
 

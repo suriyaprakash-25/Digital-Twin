@@ -61,13 +61,22 @@ function requestEmailHtml(d, ownerName) {
     </div>`;
 }
 
+const STATUS_TITLES = Object.freeze({
+  ACCEPTED: 'Booking Accepted',
+  REJECTED: 'Booking Rejected',
+  IN_PROGRESS: 'Service In Progress',
+  COMPLETED: 'Booking Completed',
+  MORE_INFO_REQUIRED: 'More Information Required',
+  CANCELLED: 'Booking Cancelled',
+});
+
 /**
  * @param {{ repos: object, notifyUser: Function, sendEmail: Function, sendSms: Function,
- *           defer?: (fn: Function) => void }} deps
+ *           recordEmailDelivery?: Function, defer?: (fn: Function) => void }} deps
  */
-function createBookingNotifier({ repos, notifyUser, sendEmail, sendSms, defer = setImmediate }) {
+function createBookingNotifier({ repos, notifyUser, sendEmail, sendSms, recordEmailDelivery, defer = setImmediate }) {
   async function notifyGarageOwner(garage, d) {
-    await notifyUser(String(garage.ownerUserId), {
+    const pushRes = await notifyUser(String(garage.ownerUserId), {
       title: 'New booking request',
       body: `${d.vehicleNumber || 'A vehicle'} requested: ${d.serviceTitle}`,
       data: { type: NOTIFICATION_TYPES.REQUEST, bookingId: d.bookingId },
@@ -77,8 +86,17 @@ function createBookingNotifier({ repos, notifyUser, sendEmail, sendSms, defer = 
     const owner = await repos.users.findById(garage.ownerUserId, { projection: { name: 1, email: 1, phone: 1 } });
     if (!owner) return;
     if (owner.email) {
-      await sendEmail({ to: owner.email, subject: `New Booking Request - ${d.garageName}`, text: requestEmailText(d), html: requestEmailHtml(d, owner.name) })
-        .catch(warn('Booking email dispatch failed'));
+      try {
+        const mailRes = await sendEmail({ to: owner.email, subject: `New Booking Request - ${d.garageName}`, text: requestEmailText(d), html: requestEmailHtml(d, owner.name) });
+        if (mailRes && mailRes.success !== false && pushRes?.notification?.id && typeof recordEmailDelivery === 'function') {
+          await recordEmailDelivery(pushRes.notification.id, { sent: true, recipient: owner.email });
+        }
+      } catch (err) {
+        warn('Booking email dispatch failed')(err);
+        if (pushRes?.notification?.id && typeof recordEmailDelivery === 'function') {
+          await recordEmailDelivery(pushRes.notification.id, { sent: false, recipient: owner.email, error: err && err.message });
+        }
+      }
     }
     if (owner.phone) {
       const sms = `New booking request at ${d.garageName}! Customer ${d.customerName} requested ${d.serviceTitle} for ${d.vehicleLabel} on ${d.scheduledLabel}. Log in to view.`;
@@ -104,13 +122,16 @@ function createBookingNotifier({ repos, notifyUser, sendEmail, sendSms, defer = 
   }
 
   /** Status change by the garage → the owner. */
-  function statusChanged(booking, status, { title = 'Booking update', body } = {}) {
+  function statusChanged(booking, status, { title, body } = {}) {
     if (!booking.userId) return Promise.resolve();
     const serviceTitle = booking.snapshots && booking.snapshots.service && booking.snapshots.service.title;
     const vehicleNumber = booking.snapshots && booking.snapshots.vehicle && booking.snapshots.vehicle.vehicleNumber;
+    const garageName = booking.snapshots && booking.snapshots.garage && booking.snapshots.garage.name;
+    const resolvedTitle = title || STATUS_TITLES[status] || 'Booking update';
+    const garageSuffix = garageName ? ` at ${garageName}` : '';
     return notifyUser(String(booking.userId), {
-      title,
-      body: body || `${serviceTitle || 'Service'} for ${vehicleNumber || 'your vehicle'} is now ${status.replace('_', ' ')}`,
+      title: resolvedTitle,
+      body: body || `${serviceTitle || 'Service'} for ${vehicleNumber || 'your vehicle'}${garageSuffix} is now ${status.replace(/_/g, ' ')}`,
       data: { type: NOTIFICATION_TYPES.UPDATE, bookingId: String(booking._id), status },
     }).catch(warn('Booking status notification failed'));
   }
