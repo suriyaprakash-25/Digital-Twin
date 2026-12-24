@@ -7,7 +7,7 @@ const EmailProvider = require('./EmailProvider');
 class ProductionEmailProvider extends EmailProvider {
   constructor(smtpConfig = {}) {
     super('ProductionEmailProvider');
-    this.fromEmail = smtpConfig.fromEmail || 'no-reply@driveportz.com';
+    this.fromEmail = smtpConfig.fromEmail || smtpConfig.user || 'driveportz3@gmail.com';
     this.transporter = null;
 
     if (smtpConfig.host && smtpConfig.user && smtpConfig.pass && smtpConfig.user !== 'your-email@gmail.com') {
@@ -37,8 +37,11 @@ class ProductionEmailProvider extends EmailProvider {
     }
 
     try {
+      const formattedFrom = this.fromEmail.includes('<')
+        ? this.fromEmail
+        : `DrivePortz <${this.fromEmail}>`;
       const info = await this.transporter.sendMail({
-        from: this.fromEmail,
+        from: formattedFrom,
         to,
         subject,
         text,

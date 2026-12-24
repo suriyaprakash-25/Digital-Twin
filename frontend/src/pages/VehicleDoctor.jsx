@@ -167,7 +167,7 @@ const VehicleDoctor = () => {
             <Camera className="w-5 h-5 text-teal-600" />
             <label htmlFor="doctor-images">Upload Images (Optional)</label>
           </h3>
-          <p id="doctor-images-hint" className="text-sm text-slate-500 mb-4">Have a picture of a warning light, leak, or damaged part? Upload it here.</p>
+          <p id="doctor-images-hint" className="text-sm text-slate-500 mb-4">Have a picture of a warning light, leak, or damaged part? Upload it here. Max image size: <span className="font-semibold text-slate-700">4.5 MB</span> per image.</p>
           <input
             id="doctor-images"
             aria-describedby="doctor-images-hint"

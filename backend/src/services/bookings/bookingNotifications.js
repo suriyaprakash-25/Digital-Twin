@@ -71,6 +71,7 @@ function createBookingNotifier({ repos, notifyUser, sendEmail, sendSms, defer = 
       title: 'New booking request',
       body: `${d.vehicleNumber || 'A vehicle'} requested: ${d.serviceTitle}`,
       data: { type: NOTIFICATION_TYPES.REQUEST, bookingId: d.bookingId },
+      skipEmail: true, // Detailed booking request email is dispatched right below
     }).catch(warn('Booking push to garage owner failed'));
 
     const owner = await repos.users.findById(garage.ownerUserId, { projection: { name: 1, email: 1, phone: 1 } });

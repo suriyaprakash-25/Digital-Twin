@@ -16,6 +16,8 @@ const { createServiceRecordService } = require('./src/services/serviceRecords/se
 const { createInvoiceCommandService } = require('./src/services/invoices/invoiceCommandService');
 const { calculateVehicleHealth } = require('./src/routes/health');
 const { validateWaitlistInput, createResaleWaitlistService, WAITLIST_SUCCESS_MESSAGE } = require('./src/models/ResaleWaitlist');
+const { createNotificationNotifier } = require('./src/services/notifications');
+const ProductionEmailProvider = require('./src/services/email/ProductionEmailProvider');
 const { app } = require('./server');
 
 function makeToken(payload) {
@@ -411,6 +413,106 @@ async function runTests() {
         .filter((f) => f.endsWith('.js'))
         .filter((f) => /\bgetDb\(/.test(fs.readFileSync(path.join(routesDir, f), 'utf8')));
       assert.deepStrictEqual(directDbRoutes, [], `Direct getDb() calls found in routes: ${directDbRoutes.join(', ')}`);
+    });
+
+    await check('notifyUser stores in-app notification AND sends HTML-escaped email to user signed-in email', async () => {
+      const storedNotifications = [];
+      const sentEmails = [];
+      const users = [
+        { _id: 'user-mail-1', name: 'Suriya <Owner>', email: 'owner@example.com', isDisabled: false },
+        { _id: 'user-mail-2', name: 'Muted User', email: 'muted@example.com', isDisabled: false },
+      ];
+      const prefs = [{ recipientId: 'user-mail-2', emailEnabled: false }];
+
+      const fakeDb = {
+        collection: (name) => {
+          if (name === 'deviceTokens' || name === 'notifications') {
+            return {
+              createIndex: async () => {},
+              insertOne: async (doc) => {
+                const row = { _id: `notif-${storedNotifications.length + 1}`, ...doc };
+                storedNotifications.push(row);
+                return { insertedId: row._id };
+              },
+              updateOne: async (filter, update) => {
+                const target = storedNotifications.find((n) => String(n._id) === String(filter._id));
+                if (target && update.$set) Object.assign(target, update.$set);
+              },
+              find: (q) => ({
+                sort: () => ({
+                  limit: () => ({
+                    toArray: async () => storedNotifications.filter((n) => n.userId === q.userId),
+                  }),
+                }),
+              }),
+            };
+          }
+          if (name === 'users') {
+            return {
+              findOne: async (filter) => {
+                const clauses = filter.$or || [filter];
+                return users.find((u) => clauses.some((c) => c._id && String(u._id) === String(c._id))) || null;
+              },
+            };
+          }
+          if (name === 'notification_preferences') {
+            return {
+              findOne: async (q) => prefs.find((p) => p.recipientId === q.recipientId) || null,
+            };
+          }
+          throw new Error(`Unexpected collection: ${name}`);
+        },
+      };
+
+      const notifier = createNotificationNotifier({
+        resolveDb: () => fakeDb,
+        getConfig: () => ({
+          frontendUrl: 'https://www.driveportz.com',
+          smtp: { user: 'driveportz3@gmail.com', fromEmail: 'driveportz3@gmail.com' },
+        }),
+        firebaseInit: () => null,
+        dispatchEmail: async (payload) => {
+          sentEmails.push(payload);
+          return { success: true, messageId: 'msg-1' };
+        },
+      });
+
+      const res = await notifier.notifyUser('user-mail-1', {
+        title: '🔔 Service Completed',
+        body: 'Your car service <script>alert(1)</script> is ready.',
+        data: { type: 'SERVICE_COMPLETED', vehicleId: 'veh-1' },
+        awaitEmail: true,
+      });
+
+      assert.strictEqual(res.stored, true);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(sentEmails[0].to, 'owner@example.com');
+      assert.strictEqual(sentEmails[0].subject, 'Service Completed — DrivePortz');
+      assert.ok(sentEmails[0].html.includes('driveportz3@gmail.com'));
+      assert.ok(sentEmails[0].html.includes('owner@example.com'));
+      assert.ok(sentEmails[0].html.includes('https://www.driveportz.com/service-history/veh-1'));
+      assert.ok(!sentEmails[0].html.includes('<script>'), 'Notification email must HTML-escape body');
+
+      const listed = await notifier.listNotifications('user-mail-1');
+      assert.strictEqual(listed.length, 1);
+      assert.strictEqual(listed[0].emailSent, true);
+      assert.strictEqual(listed[0].emailRecipient, 'owner@example.com');
+
+      await notifier.notifyUser('user-mail-1', {
+        title: 'Dedicated Email Already Sent',
+        body: 'Skip duplicate email',
+        skipEmail: true,
+        awaitEmail: true,
+      });
+      await notifier.notifyUser('user-mail-2', {
+        title: 'Muted Email',
+        body: 'User disabled email notifications',
+        awaitEmail: true,
+      });
+      assert.strictEqual(sentEmails.length, 1, 'skipEmail and disabled preference must suppress extra emails');
+
+      const providerDefault = new ProductionEmailProvider({ user: 'driveportz3@gmail.com' });
+      assert.strictEqual(providerDefault.fromEmail, 'driveportz3@gmail.com');
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));

@@ -1,3 +1,14 @@
+export const MAX_UPLOAD_BYTES = 4.5 * 1024 * 1024;
+export const MAX_UPLOAD_LABEL = '4.5 MB';
+
+export function formatFileSize(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 const DEFAULT_MAX_BYTES = 4 * 1024 * 1024; // Stay safely under Vercel's 4.5 MB proxy limit & backend's 5 MB limit
 const DEFAULT_MAX_DIMENSION = 1920;
 const DEFAULT_QUALITIES = [0.85, 0.72, 0.6, 0.5];

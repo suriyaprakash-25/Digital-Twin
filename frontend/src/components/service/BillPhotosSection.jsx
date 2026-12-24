@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Camera, FolderOpen, Plus, Receipt, X } from 'lucide-react';
 import { getPhotoUrl } from '../../utils/imageUrl';
+import { MAX_UPLOAD_LABEL } from '../../utils/imageCompression';
 import CameraModal from './CameraModal';
 
 /** Optional bill / service photos: camera capture or file picker, with thumbnails. */
@@ -54,7 +55,7 @@ const BillPhotosSection = ({ billPhotos, onFileChange, onRemove, camera }) => {
                 <FolderOpen className="h-6 w-6 md:h-8 md:w-8 text-slate-400" aria-hidden="true" />
               </div>
               <span className="text-xs md:text-sm font-bold text-slate-600">Choose File</span>
-              <span className="text-[10px] md:text-xs text-slate-400 font-medium">Browse gallery / files</span>
+              <span className="text-[10px] md:text-xs text-slate-400 font-medium">Browse gallery / files &bull; Max {MAX_UPLOAD_LABEL}</span>
             </button>
           </div>
         ) : (
@@ -96,6 +97,11 @@ const BillPhotosSection = ({ billPhotos, onFileChange, onRemove, camera }) => {
               </button>
             </div>
           </div>
+        )}
+        {billPhotos.length > 0 && (
+          <p className="mt-2 text-[11px] text-slate-500">
+            Max image size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> per photo.
+          </p>
         )}
       </div>
 
