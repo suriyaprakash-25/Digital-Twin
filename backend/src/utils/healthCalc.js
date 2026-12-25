@@ -1,8 +1,55 @@
 const { DateTime } = require('luxon');
 
+const NEW_VEHICLE_IQ_BASE = 90;
+const NEW_VEHICLE_GRACE_DAYS = 90; // ~3 months before gradual reduction begins
+const NEW_VEHICLE_DECAY_POINTS_PER_30_DAYS = 10;
+const NEW_VEHICLE_WINDOW_DAYS = 365;
+
+function parseDateStart(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    const dt = DateTime.fromJSDate(value, { zone: 'utc' }).startOf('day');
+    return dt.isValid ? dt : null;
+  }
+  const iso = DateTime.fromISO(String(value), { zone: 'utc' }).startOf('day');
+  if (iso.isValid) return iso;
+  const parsed = new Date(value);
+  if (!Number.isNaN(parsed.getTime())) {
+    const dt = DateTime.fromJSDate(parsed, { zone: 'utc' }).startOf('day');
+    return dt.isValid ? dt : null;
+  }
+  return null;
+}
+
+function getNewVehicleReferenceDate(vehicle, now) {
+  if (!vehicle) return null;
+  const owners = parseInt(vehicle.ownershipCount || 1, 10);
+  if (!Number.isNaN(owners) && owners > 1) return null;
+
+  const rawYear = vehicle.manufacturingYear ?? vehicle.year;
+  const mfgYear = rawYear ? parseInt(rawYear, 10) : NaN;
+  const ageYears = !Number.isNaN(mfgYear) ? now.year - mfgYear : null;
+
+  const purchaseDate = parseDateStart(vehicle.purchaseDate);
+  if (purchaseDate && (ageYears === null || ageYears <= 1)) return purchaseDate;
+
+  const registrationDate = parseDateStart(vehicle.registrationDate);
+  if (registrationDate && (ageYears === null || ageYears <= 1)) return registrationDate;
+
+  if (ageYears !== null && ageYears <= 0) {
+    const createdAt = parseDateStart(vehicle.createdAt);
+    if (createdAt) return createdAt;
+  }
+  return null;
+}
+
 /**
  * Calculates a vehicle's health score based on Phase 5 rules.
- * 
+ *
+ * Newly registered single-owner vehicles with no service history yet start at 90
+ * for the first ~3 months (90 days), then gradually decrease over time if no
+ * service records are logged.
+ *
  * Rules:
  * 1. Insurance Valid = +20 (if insuranceExpiry exists and is >= today)
  * 2. Regular Services = +30 (if vehicle has 2 or more service records)
@@ -94,6 +141,24 @@ function calculateHealthScore(vehicle, services) {
     score += 20;
   }
 
+  let newVehicleStatus = null;
+  const hasNoServices = !Array.isArray(services) || services.length === 0;
+  if (hasNoServices) {
+    const refDate = getNewVehicleReferenceDate(vehicle, now);
+    if (refDate) {
+      const daysSincePurchase = Math.max(0, Math.floor(now.diff(refDate, 'days').days));
+      if (daysSincePurchase <= NEW_VEHICLE_GRACE_DAYS) {
+        score = Math.max(score, NEW_VEHICLE_IQ_BASE);
+        newVehicleStatus = 'grace';
+      } else if (daysSincePurchase <= NEW_VEHICLE_WINDOW_DAYS) {
+        const overdueDays = daysSincePurchase - NEW_VEHICLE_GRACE_DAYS;
+        const decay = Math.floor((overdueDays / 30) * NEW_VEHICLE_DECAY_POINTS_PER_30_DAYS);
+        score = Math.max(score, NEW_VEHICLE_IQ_BASE - decay);
+        newVehicleStatus = 'overdue';
+      }
+    }
+  }
+
   // Final score cap
   score = Math.max(0, Math.min(100, score));
 
@@ -106,6 +171,7 @@ function calculateHealthScore(vehicle, services) {
   return {
     healthScore: score,
     conditionLevel,
+    ...(newVehicleStatus ? { newVehicleStatus } : {}),
     breakdown: {
       insuranceValid: isInsuranceValid,
       regularServices: hasRegularServices,

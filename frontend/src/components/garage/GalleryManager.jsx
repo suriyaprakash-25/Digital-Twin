@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { apiRequest, apiUpload, getErrorMessage } from '../../utils/api';
 import { getPhotoUrl } from '../../utils/imageUrl';
-import { formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../../utils/imageCompression';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../../utils/imageCompression';
 import { useToast } from '../../context/toastContextCore';
 
 /**
@@ -26,20 +26,25 @@ const GalleryManager = ({ photos, onChange }) => {
   const handleUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0 || uploading) return;
-    const oversized = files.find((f) => f.size > MAX_UPLOAD_BYTES);
-    if (oversized) {
-      showToast(`"${oversized.name}" is ${formatFileSize(oversized.size)}. Maximum allowed image size is ${MAX_UPLOAD_LABEL} — please resize it and upload again.`, 'error');
+    if (files.length > 10) {
+      showToast('You can upload up to 10 photos at once.', 'error');
       if (inputRef.current) inputRef.current.value = '';
       return;
     }
     setUploading(true);
     try {
+      const preparedFiles = await Promise.all(files.map((f) => compressImageFile(f)));
+      const oversized = preparedFiles.find((f) => f.size > MAX_UPLOAD_BYTES);
+      if (oversized) {
+        showToast(`"${oversized.name}" is ${formatFileSize(oversized.size)}. Maximum allowed image size is ${MAX_UPLOAD_LABEL} — please resize it and upload again.`, 'error');
+        return;
+      }
       const formData = new FormData();
-      files.forEach(f => formData.append('photos', f));
+      preparedFiles.forEach((f) => formData.append('photos', f));
       const data = await apiUpload('/garages/gallery', formData);
       if (Array.isArray(data?.galleryPhotos)) {
         onChange(data.galleryPhotos, { persisted: true });
-        showToast(`${files.length} photo(s) uploaded & saved!`, 'success');
+        showToast(`${preparedFiles.length} photo(s) uploaded & saved!`, 'success');
       }
     } catch (err) {
       showToast(getErrorMessage(err, 'Failed to upload photo(s).'), 'error');

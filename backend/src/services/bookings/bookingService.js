@@ -5,7 +5,7 @@
  * Collaborators (repositories, notifier, capacity guard, clock) are injected; the service never
  * calls getDb() and is unit-tested with fakes.
  */
-const { ValidationError, NotFoundError } = require('../../core/errors');
+const { AppError, ValidationError, NotFoundError } = require('../../core/errors');
 const { parsePagination } = require('../../core/pagination');
 const { idValues, toObjectId } = require('../../repositories/BaseRepository');
 const { asString } = require('../../core/text');
@@ -57,7 +57,7 @@ function buildBookingDoc({ user, garage, vehicle, service, isCustomIssue, schedu
   };
 }
 
-function createBookingService({ repos, notifier, capacity, now = () => new Date() }) {
+function createBookingService({ repos, notifier, capacity, availability, now = () => new Date() }) {
   const { bookings, garages, garageServices, vehicles, users } = repos;
 
   async function requireOwnGarage(userId) {
@@ -86,6 +86,13 @@ function createBookingService({ repos, notifier, capacity, now = () => new Date(
       findOwnVehicle(vehicleId, user.id),
     ]);
     if (!garage) throw new NotFoundError(MSG.GARAGE_NOT_FOUND);
+    const hasExplicitAvailability = Boolean(
+      garage.availabilityMode ||
+      (garage.businessHours && Object.keys(garage.businessHours).length > 0)
+    );
+    if (hasExplicitAvailability && availability && availability.calculateCurrentStatus(garage) === 'CLOSED') {
+      throw new AppError(MSG.GARAGE_CLOSED, { status: 400, code: 'GARAGE_CLOSED' });
+    }
     if (serviceId && !isCustomIssue && !catalogueItem) throw new NotFoundError(MSG.SERVICE_NOT_FOUND);
     if (!vehicle) throw new NotFoundError(MSG.VEHICLE_NOT_FOUND);
     if (!(await capacity.hasFreeSlot(garage))) throw new ValidationError(MSG.NO_SLOTS);

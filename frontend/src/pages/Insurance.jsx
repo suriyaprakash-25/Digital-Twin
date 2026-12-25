@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useId } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ShieldCheck, FileText, Upload, Calendar, ArrowLeft, Building2, Plus, AlertCircle, FileUp, ExternalLink } from 'lucide-react';
 import { apiGet, apiUpload, getErrorMessage } from '../utils/api';
+import { formatFileSize, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../utils/imageCompression';
 import { getPhotoUrl } from '../utils/imageUrl';
 import ErrorState from '../components/common/ErrorState';
 
@@ -46,15 +47,27 @@ const Insurance = () => {
   }, [fetchInsuranceData]);
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file && file.type === 'application/pdf') {
-      setSelectedFile(file);
-      setStatus({ type: '', message: '' });
-    } else {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf') {
       setSelectedFile(null);
       setDocumentConsent(false);
+      e.target.value = '';
       setStatus({ type: 'error', message: 'Please select a valid PDF document.' });
+      return;
     }
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      setSelectedFile(null);
+      setDocumentConsent(false);
+      e.target.value = '';
+      setStatus({
+        type: 'error',
+        message: `"${file.name}" is ${formatFileSize(file.size)}. Maximum allowed PDF size is ${MAX_DOCUMENT_LABEL} — please reduce its size and upload again.`
+      });
+      return;
+    }
+    setSelectedFile(file);
+    setStatus({ type: '', message: '' });
   };
 
   const handleSubmit = async (e) => {
@@ -246,9 +259,11 @@ const Insurance = () => {
                 <div className="flex flex-col items-center justify-center gap-1.5">
                   <FileUp aria-hidden="true" className="h-6 w-6 md:h-8 md:w-8 text-slate-400 group-hover:text-teal-600 transition-colors" />
                   <span className="text-xs md:text-sm font-bold text-slate-650 truncate max-w-full">
-                    {selectedFile ? selectedFile.name : 'Choose PDF document'}
+                    {selectedFile ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})` : 'Choose PDF document'}
                   </span>
-                  <span className="text-[10px] md:text-xs text-slate-400">PDF up to 10MB</span>
+                  <span className="text-[10px] md:text-xs text-slate-500">
+                    Max document size: <span className="font-semibold text-slate-700">{MAX_DOCUMENT_LABEL}</span> (PDF only)
+                  </span>
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ const { ObjectId } = require('mongodb');
 const { DateTime } = require('luxon');
 const { parseAnyDate, isPastDateOnly } = require('../utils/dates');
 const { removeUploadByUrl } = require('../utils/uploads');
+const persistentFileStorage = require('./persistentFileStorage');
 const { createVehicleAccessPolicy, toVehicleView, toVehicleLookupView } = require('../security/vehicleAccess');
 const { parsePagination } = require('../core/pagination');
 const { asString } = require('../core/text');
@@ -13,6 +14,16 @@ const { ValidationError, ForbiddenError, NotFoundError } = require('../core/erro
 function cleanupUploadedFiles(rcBookFile, insuranceDocumentFile) {
   if (rcBookFile) removeUploadByUrl(`/uploads/${rcBookFile.filename}`);
   if (insuranceDocumentFile) removeUploadByUrl(`/uploads/${insuranceDocumentFile.filename}`);
+}
+
+const VEHICLE_DOC_FOLDER = 'driveportz/vehicles/documents';
+
+async function persistVehicleDocument(storage, file) {
+  if (!file) return null;
+  return storage.persistUploadedFile(file, {
+    folder: VEHICLE_DOC_FOLDER,
+    resourceType: 'auto',
+  });
 }
 
 function validateNewVehiclePayload(data, now = new Date()) {
@@ -70,7 +81,7 @@ function buildVehicleUpdateData(data, { vehicleId }) {
   return { objectId: new ObjectId(vehicleId), updateData };
 }
 
-function createVehicleService({ repos, getRepos, accessPolicy, now = () => new Date() }) {
+function createVehicleService({ repos, getRepos, accessPolicy, storage = persistentFileStorage, now = () => new Date() }) {
   const resolveRepos = () => repos || getRepos();
   const resolveAccess = (r) => accessPolicy || createVehicleAccessPolicy(r);
 
@@ -78,7 +89,13 @@ function createVehicleService({ repos, getRepos, accessPolicy, now = () => new D
     const rcBookFile = files && files.rcBook ? files.rcBook[0] : null;
     const insuranceDocumentFile = files && files.insuranceDocument ? files.insuranceDocument[0] : null;
 
-    const yearInt = validateNewVehiclePayload(data, now());
+    let yearInt;
+    try {
+      yearInt = validateNewVehiclePayload(data, now());
+    } catch (err) {
+      cleanupUploadedFiles(rcBookFile, insuranceDocumentFile);
+      throw err;
+    }
     const r = resolveRepos();
 
     const existing = await r.vehicles.findByNumber(data.vehicleNumber);
@@ -87,53 +104,81 @@ function createVehicleService({ repos, getRepos, accessPolicy, now = () => new D
       throw new ValidationError('Vehicle with this number already exists');
     }
 
-    const ownerId = user.id;
-    const newVehicle = {
-      vehicleNumber: data.vehicleNumber,
-      brand: data.brand,
-      model: data.model,
-      variant: data.variant,
-      vehicleType: data.vehicleType,
-      fuelType: data.fuelType,
-      color: data.color,
-      manufacturingYear: yearInt,
-      registrationDate: data.registrationDate,
-      registeredRTO: data.registeredRTO,
-      ownerName: data.ownerName,
-      phone: data.phone,
-      ownershipCount: data.ownershipCount ? parseInt(data.ownershipCount, 10) : 1,
-      purchaseDate: data.purchaseDate,
-      purchasePrice: data.purchasePrice ? parseFloat(data.purchasePrice) : null,
-      insuranceProvider: data.insuranceProvider,
-      insuranceExpiry: data.insuranceExpiry,
-      pucExpiry: data.pucExpiry,
-      rcExpiry: data.rcExpiry,
-      roadTaxValidTill: data.roadTaxValidTill,
-      fitnessExpiry: data.fitnessExpiry,
-      chassisNumber: data.chassisNumber,
-      engineNumber: data.engineNumber,
-      rcBookUrl: rcBookFile ? `/uploads/${rcBookFile.filename}` : null,
-      insuranceDocumentUrl: insuranceDocumentFile ? `/uploads/${insuranceDocumentFile.filename}` : null,
-      currentOdometerKm: data.currentOdometerKm ? parseInt(data.currentOdometerKm, 10) : 0,
-      averageMonthlyKm: data.averageMonthlyKm ? parseInt(data.averageMonthlyKm, 10) : 0,
-      ownerId,
-      createdBy: ownerId,
-      role: user.role || 'Vehicle Owner',
-      verificationStatus: 'Pending',
-      isArchived: false,
-      createdAt: now(),
-    };
+    let persistedRc = null;
+    let persistedInsurance = null;
+    let vehicleCreated = false;
 
-    const result = await r.vehicles.create(newVehicle);
-    const vehicleIdStr = String(result.insertedId || newVehicle._id);
-    await r.ownershipHistory.insertOne({
-      vehicleId: vehicleIdStr,
-      ownerId,
-      ownerName: data.ownerName || user.name || 'Original Owner',
-      fromDate: now().toISOString(),
-      toDate: null,
-    });
-    return { msg: 'Vehicle added successfully', vehicleId: vehicleIdStr };
+    try {
+      if (rcBookFile) {
+        persistedRc = await persistVehicleDocument(storage, rcBookFile);
+      }
+      if (insuranceDocumentFile) {
+        persistedInsurance = await persistVehicleDocument(storage, insuranceDocumentFile);
+      }
+
+      const ownerId = user.id;
+      const newVehicle = {
+        vehicleNumber: data.vehicleNumber,
+        brand: data.brand,
+        model: data.model,
+        variant: data.variant,
+        vehicleType: data.vehicleType,
+        fuelType: data.fuelType,
+        color: data.color,
+        manufacturingYear: yearInt,
+        registrationDate: data.registrationDate,
+        registeredRTO: data.registeredRTO,
+        ownerName: data.ownerName,
+        phone: data.phone,
+        ownershipCount: data.ownershipCount ? parseInt(data.ownershipCount, 10) : 1,
+        purchaseDate: data.purchaseDate,
+        purchasePrice: data.purchasePrice ? parseFloat(data.purchasePrice) : null,
+        insuranceProvider: data.insuranceProvider,
+        insuranceExpiry: data.insuranceExpiry,
+        pucExpiry: data.pucExpiry,
+        rcExpiry: data.rcExpiry,
+        roadTaxValidTill: data.roadTaxValidTill,
+        fitnessExpiry: data.fitnessExpiry,
+        chassisNumber: data.chassisNumber,
+        engineNumber: data.engineNumber,
+        rcBookUrl: persistedRc ? persistedRc.url : null,
+        rcBookStorageProvider: persistedRc ? persistedRc.storageProvider : null,
+        rcBookStorageKey: persistedRc ? persistedRc.storageKey : null,
+        rcBookResourceType: persistedRc ? (persistedRc.resourceType || 'auto') : null,
+        insuranceDocumentUrl: persistedInsurance ? persistedInsurance.url : null,
+        insuranceDocumentStorageProvider: persistedInsurance ? persistedInsurance.storageProvider : null,
+        insuranceDocumentStorageKey: persistedInsurance ? persistedInsurance.storageKey : null,
+        insuranceDocumentResourceType: persistedInsurance ? (persistedInsurance.resourceType || 'auto') : null,
+        currentOdometerKm: data.currentOdometerKm ? parseInt(data.currentOdometerKm, 10) : 0,
+        averageMonthlyKm: data.averageMonthlyKm ? parseInt(data.averageMonthlyKm, 10) : 0,
+        ownerId,
+        createdBy: ownerId,
+        role: user.role || 'Vehicle Owner',
+        verificationStatus: 'Pending',
+        isArchived: false,
+        createdAt: now(),
+      };
+
+      const result = await r.vehicles.create(newVehicle);
+      vehicleCreated = true;
+      const vehicleIdStr = String(result.insertedId || newVehicle._id);
+      await r.ownershipHistory.insertOne({
+        vehicleId: vehicleIdStr,
+        ownerId,
+        ownerName: data.ownerName || user.name || 'Original Owner',
+        fromDate: now().toISOString(),
+        toDate: null,
+      });
+      return { msg: 'Vehicle added successfully', vehicleId: vehicleIdStr };
+    } catch (err) {
+      if (!vehicleCreated) {
+        if (persistedRc) await storage.deletePersistedFile(persistedRc);
+        else storage.removeTemporaryFile(rcBookFile);
+        if (persistedInsurance) await storage.deletePersistedFile(persistedInsurance);
+        else storage.removeTemporaryFile(insuranceDocumentFile);
+      }
+      throw err;
+    }
   }
 
   async function listMyVehicles(ownerUserId) {
@@ -240,17 +285,55 @@ function createVehicleService({ repos, getRepos, accessPolicy, now = () => new D
       }
     }
 
-    if (rcBookFile) {
-      if (vehicle.rcBookUrl) removeUploadByUrl(vehicle.rcBookUrl);
-      updateData.rcBookUrl = `/uploads/${rcBookFile.filename}`;
-    }
-    if (insuranceDocumentFile) {
-      if (vehicle.insuranceDocumentUrl) removeUploadByUrl(vehicle.insuranceDocumentUrl);
-      updateData.insuranceDocumentUrl = `/uploads/${insuranceDocumentFile.filename}`;
-    }
+    let persistedRc = null;
+    let persistedInsurance = null;
+    let updated = false;
 
-    if (Object.keys(updateData).length > 0) {
-      await r.vehicles.updateFieldsByObjectId(objectId, updateData);
+    try {
+      if (rcBookFile) {
+        persistedRc = await persistVehicleDocument(storage, rcBookFile);
+        updateData.rcBookUrl = persistedRc.url;
+        updateData.rcBookStorageProvider = persistedRc.storageProvider;
+        updateData.rcBookStorageKey = persistedRc.storageKey;
+        updateData.rcBookResourceType = persistedRc.resourceType || 'auto';
+      }
+      if (insuranceDocumentFile) {
+        persistedInsurance = await persistVehicleDocument(storage, insuranceDocumentFile);
+        updateData.insuranceDocumentUrl = persistedInsurance.url;
+        updateData.insuranceDocumentStorageProvider = persistedInsurance.storageProvider;
+        updateData.insuranceDocumentStorageKey = persistedInsurance.storageKey;
+        updateData.insuranceDocumentResourceType = persistedInsurance.resourceType || 'auto';
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await r.vehicles.updateFieldsByObjectId(objectId, updateData);
+      }
+      updated = true;
+
+      if (persistedRc && vehicle.rcBookUrl && vehicle.rcBookUrl !== persistedRc.url) {
+        await storage.deletePersistedFile({
+          url: vehicle.rcBookUrl,
+          storageProvider: vehicle.rcBookStorageProvider,
+          storageKey: vehicle.rcBookStorageKey,
+          resourceType: vehicle.rcBookResourceType || 'auto',
+        });
+      }
+      if (persistedInsurance && vehicle.insuranceDocumentUrl && vehicle.insuranceDocumentUrl !== persistedInsurance.url) {
+        await storage.deletePersistedFile({
+          url: vehicle.insuranceDocumentUrl,
+          storageProvider: vehicle.insuranceDocumentStorageProvider,
+          storageKey: vehicle.insuranceDocumentStorageKey,
+          resourceType: vehicle.insuranceDocumentResourceType || 'auto',
+        });
+      }
+    } catch (err) {
+      if (!updated) {
+        if (persistedRc) await storage.deletePersistedFile(persistedRc);
+        else storage.removeTemporaryFile(rcBookFile);
+        if (persistedInsurance) await storage.deletePersistedFile(persistedInsurance);
+        else storage.removeTemporaryFile(insuranceDocumentFile);
+      }
+      throw err;
     }
     return { msg: 'Vehicle updated successfully' };
   }

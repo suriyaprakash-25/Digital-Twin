@@ -2,7 +2,7 @@ import React from 'react';
 import { Clock, IndianRupee, Check, Wrench } from 'lucide-react';
 import { getPhotoUrl } from '../../utils/imageUrl';
 
-const ServiceCard = ({ service, onRequestClick }) => {
+const ServiceCard = ({ service, onRequestClick, disabled = false, disabledLabel = 'Closed' }) => {
   if (!service) return null;
 
   const { title, description, price, durationMins, category, photoUrl, whatsIncluded = [] } = service;
@@ -61,10 +61,17 @@ const ServiceCard = ({ service, onRequestClick }) => {
         </div>
 
         <button
-          onClick={() => onRequestClick(service)}
-          className="py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95"
+          type="button"
+          disabled={disabled}
+          title={disabled ? 'This garage is currently closed' : ''}
+          onClick={() => !disabled && onRequestClick(service)}
+          className={`py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+            disabled
+              ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+              : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm active:scale-95'
+          }`}
         >
-          Request Service
+          {disabled ? disabledLabel : 'Request Service'}
         </button>
       </div>
     </div>

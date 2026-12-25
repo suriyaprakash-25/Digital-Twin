@@ -118,10 +118,16 @@ const GarageHeader = ({ garage, onBookClick, onLocationClick }) => {
         {/* Right Action Buttons */}
         <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0 sm:w-full lg:w-48">
           <button
-            onClick={onBookClick}
-            className="w-full py-3 px-5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-98 flex items-center justify-center gap-2"
+            type="button"
+            disabled={currentStatus === 'CLOSED'}
+            onClick={() => currentStatus !== 'CLOSED' && onBookClick?.()}
+            className={`w-full py-3 px-5 rounded-2xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
+              currentStatus === 'CLOSED'
+                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                : 'bg-teal-600 hover:bg-teal-700 text-white shadow-md hover:shadow-lg active:scale-98'
+            }`}
           >
-            <CalendarCheck className="w-4 h-4" /> Book Service
+            <CalendarCheck className="w-4 h-4" /> {currentStatus === 'CLOSED' ? 'Garage Closed' : 'Book Service'}
           </button>
           
           {phone && (

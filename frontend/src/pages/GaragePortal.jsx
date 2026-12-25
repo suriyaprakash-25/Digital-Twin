@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ShieldCheck, AlertTriangle, Upload, CheckCircle, Clock } from 'lucide-react';
 import { apiGet, apiUpload, getErrorMessage } from '../utils/api';
+import { compressImageFile, formatFileSize, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../utils/imageCompression';
 import { useAsync } from '../hooks/useAsync';
 import { useToast } from '../context/toastContextCore';
 import ErrorState from '../components/common/ErrorState';
@@ -17,6 +18,30 @@ const GaragePortal = () => {
     const [billFile, setBillFile] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
+
+    const handleBillFileChange = async (e) => {
+        const input = e.target;
+        const file = input.files?.[0];
+        if (!file) {
+            setBillFile(null);
+            return;
+        }
+        const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
+        if (!allowed.includes(String(file.type || '').toLowerCase())) {
+            setBillFile(null);
+            input.value = '';
+            showError('Unsupported file type. Please upload a PDF, JPG, or PNG invoice.');
+            return;
+        }
+        const prepared = await compressImageFile(file);
+        if (prepared.size > MAX_DOCUMENT_BYTES) {
+            setBillFile(null);
+            input.value = '';
+            showError(`Invoice file is too large (${formatFileSize(prepared.size)}). Maximum allowed size is ${MAX_DOCUMENT_LABEL} — please reduce its size and upload again.`);
+            return;
+        }
+        setBillFile(prepared);
+    };
 
     const handleVerifySubmit = async (e) => {
         e.preventDefault();
@@ -199,10 +224,13 @@ const GaragePortal = () => {
                                     <input
                                         id={`${fieldId}-bill`}
                                         type="file"
-                                        onChange={(e) => setBillFile(e.target.files[0])}
+                                        onChange={handleBillFileChange}
                                         className="w-full file:mr-4 file:py-3 file:px-6 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 text-slate-500"
-                                        accept=".pdf,image/*"
+                                        accept=".pdf,image/jpeg,image/png,application/pdf"
                                     />
+                                    <p className="text-[11px] text-slate-500">
+                                        Max file size: <span className="font-semibold text-slate-700">{MAX_DOCUMENT_LABEL}</span> (PDF, JPG, PNG)
+                                    </p>
                                 </div>
 
                                 <div className="pt-6">

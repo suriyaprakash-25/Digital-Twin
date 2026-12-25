@@ -1,18 +1,27 @@
 import React, { useRef } from 'react';
 import { Paperclip, X } from 'lucide-react';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../../../utils/imageCompression';
 
-const ImageUploader = ({ onImageSelect, selectedImage, onClear }) => {
+const ImageUploader = ({ onImageSelect, selectedImage, onClear, onError }) => {
   const fileInputRef = useRef(null);
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        onImageSelect(reader.result); // Pass Base64 string
-      };
-      reader.readAsDataURL(file);
+  const handleFileChange = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    const prepared = await compressImageFile(file);
+    if (prepared.size > MAX_UPLOAD_BYTES) {
+      input.value = '';
+      onError?.(`Image is too large (${formatFileSize(prepared.size)}). Max image size: ${MAX_UPLOAD_LABEL} — please resize it and try again.`);
+      return;
     }
+    onError?.('');
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      onImageSelect(reader.result); // Pass Base64 string
+      input.value = '';
+    };
+    reader.readAsDataURL(prepared);
   };
 
   return (
@@ -41,9 +50,9 @@ const ImageUploader = ({ onImageSelect, selectedImage, onClear }) => {
         <button
           type="button"
           onClick={() => fileInputRef.current.click()}
-          aria-label="Attach an image"
+          aria-label={`Attach an image (Max ${MAX_UPLOAD_LABEL})`}
           className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors flex-shrink-0"
-          title="Attach Image"
+          title={`Attach Image (Max ${MAX_UPLOAD_LABEL})`}
         >
           <Paperclip className="w-5 h-5" />
         </button>

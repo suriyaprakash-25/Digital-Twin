@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { compressImageFile } from './imageCompression';
+import {
+  compressImageFile,
+  formatFileSize,
+  MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_LABEL,
+  MAX_DOCUMENT_BYTES,
+  MAX_DOCUMENT_LABEL,
+} from './imageCompression';
 
 describe('compressImageFile', () => {
   afterEach(() => {
@@ -75,5 +82,15 @@ describe('compressImageFile', () => {
       globalThis.createImageBitmap = originalCreateImageBitmap;
       URL.createObjectURL = originalCreateObjectURL;
     }
+  });
+
+  it('exports aligned upload size constants and human-readable formatter', () => {
+    expect(MAX_UPLOAD_BYTES).toBe(4.5 * 1024 * 1024);
+    expect(MAX_UPLOAD_LABEL).toBe('4.5 MB');
+    expect(MAX_DOCUMENT_BYTES).toBe(10 * 1024 * 1024);
+    expect(MAX_DOCUMENT_LABEL).toBe('10 MB');
+    expect(formatFileSize(512)).toBe('512 B');
+    expect(formatFileSize(2048)).toBe('2 KB');
+    expect(formatFileSize(5 * 1024 * 1024)).toBe('5.0 MB');
   });
 });

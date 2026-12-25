@@ -66,9 +66,10 @@ async function testInterruptedProductionUploadFailsClosed() {
     process.env.CASHFREE_APP_ID = 'cf_app_pilot_failure_modes_123456';
     process.env.CASHFREE_SECRET_KEY = 'cfsk_pilot_failure_mode_secret_123456';
     process.env.CASHFREE_WEBHOOK_SECRET = 'cf_webhook_pilot_failure_mode_secret';
-    delete process.env.CLOUDINARY_CLOUD_NAME;
-    delete process.env.CLOUDINARY_API_KEY;
-    delete process.env.CLOUDINARY_API_SECRET;
+    process.env.CLOUDINARY_URL = '';
+    process.env.CLOUDINARY_CLOUD_NAME = '';
+    process.env.CLOUDINARY_API_KEY = '';
+    process.env.CLOUDINARY_API_SECRET = '';
 
     const { persistUploadedFile } = require('./src/services/persistentFileStorage');
     let error = null;

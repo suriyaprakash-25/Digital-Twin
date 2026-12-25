@@ -45,6 +45,7 @@ const MSG = Object.freeze({
   SERVICE_OR_CUSTOM_REQUIRED: 'Either serviceId or isCustomIssue must be provided',
   INVALID_SCHEDULE: 'scheduledFor must be a valid date/time',
   GARAGE_NOT_FOUND: 'Garage not found',
+  GARAGE_CLOSED: 'This garage is currently closed and not accepting booking requests.',
   SERVICE_NOT_FOUND: 'Service not found',
   VEHICLE_NOT_FOUND: 'Vehicle not found',
   NO_SLOTS: 'This garage has reached its maximum capacity. No slots available at this time.',

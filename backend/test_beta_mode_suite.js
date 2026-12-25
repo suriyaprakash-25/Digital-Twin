@@ -289,6 +289,10 @@ async function runTests() {
   });
 
   await check('Vehicle IQ Score exposes trust indicators, missing info, and non-diagnosis disclaimer', async () => {
+    const { DateTime } = require('luxon');
+    const now = DateTime.utc().startOf('day');
+    const daysAgo = (d) => now.minus({ days: d }).toISODate();
+
     const iq = calculateVehicleHealth(
       { insuranceExpiry: '2099-01-01' },
       [{ verifiedService: true, serviceDate: new Date().toISOString().split('T')[0], serviceCategory: 'Periodic Maintenance' }]
@@ -298,6 +302,48 @@ async function runTests() {
     assert.ok(iq.trustIndicators.includes('Active insurance policy'));
     assert.ok(iq.missingInfo.includes('At least 2 service records'));
     assert.ok(iq.disclaimer.includes('not a mechanical diagnosis'));
+
+    // Newly registered vehicle: starts at 90 for initial ~3 months, then decays gradually if unserviced
+    const newToday = calculateVehicleHealth(
+      { manufacturingYear: now.year, ownershipCount: 1, createdAt: new Date() },
+      []
+    );
+    assert.strictEqual(newToday.healthScore, 90, `Expected 90 for newly registered vehicle, got ${newToday.healthScore}`);
+    assert.strictEqual(newToday.conditionLevel, 'Excellent');
+    assert.ok(newToday.trustIndicators.includes('New vehicle (within initial 3-month grace period)'));
+
+    const at89Days = calculateVehicleHealth(
+      { manufacturingYear: now.year, ownershipCount: 1, registrationDate: daysAgo(89) },
+      []
+    );
+    assert.strictEqual(at89Days.healthScore, 90);
+
+    const at120Days = calculateVehicleHealth(
+      { manufacturingYear: now.year, ownershipCount: 1, purchaseDate: daysAgo(120) },
+      []
+    );
+    assert.strictEqual(at120Days.healthScore, 80);
+    assert.strictEqual(at120Days.conditionLevel, 'Good');
+
+    const at180Days = calculateVehicleHealth(
+      { manufacturingYear: now.year, ownershipCount: 1, purchaseDate: daysAgo(180) },
+      []
+    );
+    assert.strictEqual(at180Days.healthScore, 60);
+    assert.strictEqual(at180Days.conditionLevel, 'Average');
+
+    const at300Days = calculateVehicleHealth(
+      { manufacturingYear: now.year, ownershipCount: 1, purchaseDate: daysAgo(300) },
+      []
+    );
+    assert.strictEqual(at300Days.healthScore, 20);
+    assert.strictEqual(at300Days.conditionLevel, 'Poor');
+
+    const oldUsed = calculateVehicleHealth(
+      { manufacturingYear: now.year - 3, ownershipCount: 2, createdAt: new Date() },
+      []
+    );
+    assert.strictEqual(oldUsed.healthScore, 20);
   });
 
   await check('Resale Waitlist normalizes, validates, deduplicates, and associates authenticated users', async () => {
@@ -416,6 +462,89 @@ async function runTests() {
         .filter((f) => f.endsWith('.js'))
         .filter((f) => /\bgetDb\(/.test(fs.readFileSync(path.join(routesDir, f), 'utf8')));
       assert.deepStrictEqual(directDbRoutes, [], `Direct getDb() calls found in routes: ${directDbRoutes.join(', ')}`);
+    });
+
+    await check('Vehicle document upload persists RC/Insurance PDFs via storage without 415 rejection', async () => {
+      const { createVehicleService } = require('./src/services/vehicleService');
+      const createdVehicles = [];
+      const persistedCalls = [];
+      const fakeRepos = {
+        vehicles: {
+          findByNumber: async () => null,
+          create: async (doc) => {
+            const id = '507f1f77bcf86cd799439011';
+            createdVehicles.push({ _id: id, ...doc });
+            return { insertedId: id };
+          },
+        },
+        ownershipHistory: {
+          insertOne: async () => ({ insertedId: 'h1' }),
+        },
+      };
+      const fakeStorage = {
+        persistUploadedFile: async (file, opts) => {
+          persistedCalls.push({ name: file.originalname, mime: file.mimetype, opts });
+          return {
+            url: `https://cdn.example/${file.originalname}`,
+            storageProvider: 'cloudinary',
+            storageKey: `key_${file.originalname}`,
+            resourceType: opts.resourceType,
+          };
+        },
+        deletePersistedFile: async () => {},
+        removeTemporaryFile: () => {},
+      };
+      const svc = createVehicleService({ repos: fakeRepos, storage: fakeStorage });
+      const res = await svc.addVehicle(
+        { id: 'u1', name: 'Owner' },
+        { vehicleNumber: 'TN37AB1234', model: 'Swift', year: '2025', fuelType: 'Petrol' },
+        {
+          rcBook: [{ originalname: 'rc.pdf', mimetype: 'application/pdf', filename: 'rc.pdf', path: '/tmp/rc.pdf' }],
+          insuranceDocument: [{ originalname: 'ins.pdf', mimetype: 'application/pdf', filename: 'ins.pdf', path: '/tmp/ins.pdf' }],
+        }
+      );
+      assert.strictEqual(res.vehicleId, '507f1f77bcf86cd799439011');
+      assert.strictEqual(persistedCalls.length, 2);
+      assert.strictEqual(createdVehicles[0].rcBookUrl, 'https://cdn.example/rc.pdf');
+      assert.strictEqual(createdVehicles[0].insuranceDocumentUrl, 'https://cdn.example/ins.pdf');
+    });
+
+    await check('createBooking rejects bookings when garage is CLOSED and admits AVAILABLE garages', async () => {
+      const { createBookingService } = require('./src/services/bookings/bookingService');
+      const availabilityService = require('./src/services/availabilityService');
+      const openVehicleId = '507f1f77bcf86cd799439011';
+      let currentGarage = {
+        _id: '507f1f77bcf86cd799439012',
+        ownerUserId: 'g-owner',
+        name: 'Car24x',
+        availabilityMode: 'MANUAL',
+        manualStatus: 'CLOSED',
+      };
+      const fakeRepos = {
+        garages: { findActiveById: async () => currentGarage },
+        garageServices: { findBookable: async () => ({ _id: '507f1f77bcf86cd799439013', title: 'Oil Change', price: 1200, durationMins: 45 }) },
+        vehicles: { findOne: async () => ({ _id: openVehicleId, vehicleNumber: 'TN37AB1234', brand: 'Maruti', model: 'Swift' }) },
+        bookings: { create: async () => ({ insertedId: '507f1f77bcf86cd799439014' }) },
+        users: { find: async () => [] },
+      };
+      const svc = createBookingService({
+        repos: fakeRepos,
+        availability: availabilityService,
+        capacity: { hasFreeSlot: async () => true },
+        notifier: { bookingRequested: () => {} },
+      });
+
+      await assert.rejects(
+        () => svc.createBooking({ id: 'u1', name: 'Owner' }, { garageId: currentGarage._id, serviceId: '507f1f77bcf86cd799439013', vehicleId: openVehicleId }),
+        (err) => err.status === 400 && err.code === 'GARAGE_CLOSED'
+      );
+
+      currentGarage = { ...currentGarage, manualStatus: 'AVAILABLE' };
+      const ok = await svc.createBooking(
+        { id: 'u1', name: 'Owner' },
+        { garageId: currentGarage._id, serviceId: '507f1f77bcf86cd799439013', vehicleId: openVehicleId }
+      );
+      assert.strictEqual(ok.id, '507f1f77bcf86cd799439014');
     });
 
     await check('notifyUser stores in-app notification AND sends HTML-escaped email to user signed-in email', async () => {

@@ -54,6 +54,9 @@ function createPassportService({ repos, isOwner, generateQRCode, calculateHealth
       if (result.breakdown?.recentService) trustIndicators.push('Recent service within 180 days');
       else missingInfo.push('Recent service within 180 days');
       if (result.breakdown?.noMajorRepairs) trustIndicators.push('No major accident/repair flags');
+      if (result.newVehicleStatus === 'grace') {
+        trustIndicators.unshift('New vehicle (within initial 3-month grace period)');
+      }
       return {
         healthScore: result.healthScore,
         conditionLevel: result.conditionLevel,

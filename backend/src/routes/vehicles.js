@@ -1,15 +1,27 @@
 const express = require('express');
 
 const { requireAuth } = require('../middleware/auth');
-const { upload } = require('../utils/uploads');
+const { createUploader } = require('../utils/uploads');
 const { setPaginationHeaders } = require('../core/pagination');
 const { AppError } = require('../core/errors');
 const { createRepositories } = require('../repositories');
+const persistentFileStorage = require('../services/persistentFileStorage');
 const { createVehicleService } = require('../services/vehicleService');
 
 const router = express.Router();
-const documentUpload = upload.fields([{ name: 'rcBook', maxCount: 1 }, { name: 'insuranceDocument', maxCount: 1 }]);
-const getService = () => createVehicleService({ getRepos: () => createRepositories() });
+const documentUpload = createUploader([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'application/pdf',
+]).fields([{ name: 'rcBook', maxCount: 1 }, { name: 'insuranceDocument', maxCount: 1 }]);
+const getService = () => createVehicleService({
+  getRepos: () => createRepositories(),
+  storage: persistentFileStorage,
+});
 
 router.post('/add', requireAuth, documentUpload, async (req, res) => {
   try {

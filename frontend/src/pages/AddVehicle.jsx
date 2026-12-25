@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiUpload, getErrorMessage } from '../utils/api';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/imageCompression';
 import { Car, CheckCircle, Hash, Calendar, Fuel, FileText, User, Phone, IndianRupee, Activity, Tag, FileCheck, Layers, Image as ImageIcon } from 'lucide-react';
 import MediaManager from '../components/MediaManager';
 
@@ -24,6 +25,27 @@ const AddVehicle = () => {
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
+    };
+
+    const handleDocumentChange = (setter, label) => async (e) => {
+        const input = e.target;
+        const file = input.files?.[0];
+        if (!file) {
+            setter(null);
+            return;
+        }
+        const prepared = await compressImageFile(file);
+        if (prepared.size > MAX_UPLOAD_BYTES) {
+            setter(null);
+            input.value = '';
+            setStatus({
+                type: 'error',
+                message: `${label} is too large (${formatFileSize(prepared.size)}). Maximum allowed size is ${MAX_UPLOAD_LABEL} — please reduce its size and upload again.`,
+            });
+            return;
+        }
+        setStatus((prev) => (prev.type === 'error' ? { type: '', message: '' } : prev));
+        setter(prepared);
     };
 
     const handleSubmit = async (e) => {
@@ -195,11 +217,14 @@ const AddVehicle = () => {
                                         id="vehicle-rcBook"
                                         name="rcBook"
                                         type="file"
-                                        accept=".pdf,image/*"
-                                        onChange={(e) => setRcBookFile(e.target.files[0])}
+                                        accept=".pdf,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,application/pdf"
+                                        onChange={handleDocumentChange(setRcBookFile, 'RC Book Document')}
                                         className="block w-full pl-9 pr-3 py-1.5 md:py-2.5 border border-slate-200 rounded-xl text-xs md:text-sm text-slate-900 bg-slate-50 focus:bg-white transition-all font-medium shadow-sm file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-100 file:text-teal-700 hover:file:bg-teal-200 cursor-pointer"
                                     />
                                 </div>
+                                <p className="text-[11px] text-slate-500">
+                                    Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF, HEIC)
+                                </p>
                             </div>
 
                             <div className="space-y-1.5">
@@ -212,11 +237,14 @@ const AddVehicle = () => {
                                         id="vehicle-insuranceDocument"
                                         name="insuranceDocument"
                                         type="file"
-                                        accept=".pdf,image/*"
-                                        onChange={(e) => setInsuranceFile(e.target.files[0])}
+                                        accept=".pdf,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,application/pdf"
+                                        onChange={handleDocumentChange(setInsuranceFile, 'Insurance Document')}
                                         className="block w-full pl-9 pr-3 py-1.5 md:py-2.5 border border-slate-200 rounded-xl text-xs md:text-sm text-slate-900 bg-slate-50 focus:bg-white transition-all font-medium shadow-sm file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-100 file:text-teal-700 hover:file:bg-teal-200 cursor-pointer"
                                     />
                                 </div>
+                                <p className="text-[11px] text-slate-500">
+                                    Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF, HEIC)
+                                </p>
                             </div>
                         </div>
                     </div>

@@ -128,11 +128,12 @@ const GarageCard = ({ garage: g, canBook, pendingServiceKey, onRequestService, o
               onClick={() => onReportIssue(g.id)}
               disabled={!canBook || unavailable}
               aria-label={`Report a custom vehicle issue to ${g.name}`}
+              title={isClosed ? 'Garage is currently closed' : isFull ? 'Garage is at full capacity' : ''}
               className={`shrink-0 text-white text-sm font-bold py-2 px-4 rounded-xl shadow-sm transition-colors ${
                 unavailable ? unavailableClasses : 'bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed'
               }`}
             >
-              Request
+              {isClosed ? 'Closed' : isFull ? 'Full' : 'Request'}
             </button>
           </div>
         </div>

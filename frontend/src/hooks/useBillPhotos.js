@@ -17,6 +17,7 @@ export const compressImage = (dataUrl) => new Promise((resolve) => {
     canvas.getContext('2d').drawImage(img, 0, 0, width, height);
     resolve(canvas.toDataURL('image/jpeg', 0.72));
   };
+  img.onerror = () => resolve(null);
   img.src = dataUrl;
 });
 
@@ -36,11 +37,16 @@ export function useBillPhotos() {
   const addPhoto = (dataUrl) => setBillPhotos((prev) => [...prev, dataUrl]);
 
   const handleBillPhotoChange = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
+    if (!String(file.type || '').startsWith('image/')) {
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onloadend = async () => {
-      addPhoto(await compressImage(reader.result));
+      const compressed = await compressImage(reader.result);
+      if (compressed) addPhoto(compressed);
     };
     reader.readAsDataURL(file);
     e.target.value = '';

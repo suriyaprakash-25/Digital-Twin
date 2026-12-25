@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Send, Loader2 } from 'lucide-react';
 import ImageUploader from './AIDoctor/ImageUploader';
+import { MAX_UPLOAD_LABEL } from '../../utils/imageCompression';
 import { FEATURES } from '../../config/features';
 const ChatInput = ({ onSendMessage, isLoading }) => {
   const [inputText, setInputText] = useState('');
   const [imageBase64, setImageBase64] = useState(null);
+  const [imageError, setImageError] = useState('');
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
@@ -12,6 +14,7 @@ const ChatInput = ({ onSendMessage, isLoading }) => {
       onSendMessage(inputText.trim(), imageBase64);
       setInputText('');
       setImageBase64(null);
+      setImageError('');
     }
   };
 
@@ -32,7 +35,8 @@ const ChatInput = ({ onSendMessage, isLoading }) => {
           <ImageUploader 
             selectedImage={imageBase64} 
             onImageSelect={setImageBase64} 
-            onClear={() => setImageBase64(null)} 
+            onClear={() => setImageBase64(null)}
+            onError={setImageError}
           />
         )}
         <textarea
@@ -65,8 +69,13 @@ const ChatInput = ({ onSendMessage, isLoading }) => {
           </button>
         </div>
       </form>
+      {imageError ? (
+        <p role="alert" className="mt-1.5 text-center text-[11px] font-medium text-red-600">{imageError}</p>
+      ) : null}
       <div className="text-center mt-2">
-        <span className="text-[10px] text-slate-400 font-medium">Shift + Enter for new line</span>
+        <span className="text-[10px] text-slate-400 font-medium">
+          Shift + Enter for new line{FEATURES.AI_DOCTOR ? ` • Max image size: ${MAX_UPLOAD_LABEL}` : ''}
+        </span>
       </div>
     </div>
   );

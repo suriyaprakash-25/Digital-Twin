@@ -11,6 +11,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { apiUpload, getErrorMessage, idempotencyHeaders, isIdempotencyInProgress } from '../../utils/api';
+import { compressImageFile, formatFileSize, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../../utils/imageCompression';
 import { useDialog } from '../../hooks/useDialog';
 import { useIdempotencyKeys } from '../../hooks/useIdempotencyKeys';
 
@@ -98,6 +99,31 @@ const CreateDisputeModal = ({ isOpen, onClose, payment, onSuccess }) => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleEvidenceChange = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) {
+      setEvidenceFile(null);
+      return;
+    }
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(String(file.type || '').toLowerCase())) {
+      setEvidenceFile(null);
+      input.value = '';
+      setError('Unsupported file type. Please upload a PNG, JPG, WEBP, or PDF file.');
+      return;
+    }
+    const prepared = await compressImageFile(file);
+    if (prepared.size > MAX_DOCUMENT_BYTES) {
+      setEvidenceFile(null);
+      input.value = '';
+      setError(`Evidence file is too large (${formatFileSize(prepared.size)}). Maximum allowed size is ${MAX_DOCUMENT_LABEL} — please reduce its size and upload again.`);
+      return;
+    }
+    setError('');
+    setEvidenceFile(prepared);
   };
 
   return (
@@ -241,17 +267,17 @@ const CreateDisputeModal = ({ isOpen, onClose, payment, onSuccess }) => {
               <input
                 id={ids.evidence}
                 type="file"
-                accept="image/*,application/pdf"
-                onChange={(e) => setEvidenceFile(e.target.files[0] || null)}
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                onChange={handleEvidenceChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
               <Upload className="h-6 w-6 text-slate-400 mx-auto mb-1" aria-hidden="true" />
               {evidenceFile ? (
-                <span className="text-xs font-bold text-teal-700 block">{evidenceFile.name}</span>
+                <span className="text-xs font-bold text-teal-700 block">{evidenceFile.name} ({formatFileSize(evidenceFile.size)})</span>
               ) : (
                 <>
                   <span className="text-xs font-bold text-slate-700 block">Click or drag bill / receipt photo</span>
-                  <span className="text-[10px] text-slate-400">PNG, JPG, or PDF up to 10MB</span>
+                  <span className="text-[10px] text-slate-500">Max file size: <span className="font-semibold text-slate-700">{MAX_DOCUMENT_LABEL}</span> (PNG, JPG, WEBP, or PDF)</span>
                 </>
               )}
             </div>

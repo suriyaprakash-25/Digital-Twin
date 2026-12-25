@@ -125,6 +125,7 @@ const GarageDetails = () => {
   }, []);
 
   const targetGarageId = garage ? (garage.id || garage._id || garageId) : garageId;
+  const isClosed = garage?.currentStatus === 'CLOSED';
 
   if (loading) {
     return (
@@ -183,6 +184,7 @@ const GarageDetails = () => {
       <GarageHeader
         garage={garage}
         onBookClick={() => {
+          if (isClosed) return;
           const el = document.getElementById('services-section');
           if (el) el.scrollIntoView({ behavior: 'smooth' });
         }}
@@ -192,6 +194,13 @@ const GarageDetails = () => {
           }
         }}
       />
+
+      {isClosed && (
+        <div role="status" className="bg-slate-100 border border-slate-300 rounded-2xl p-4 sm:p-5 flex items-center gap-3 text-slate-700 text-xs sm:text-sm font-bold shadow-xs">
+          <AlertCircle className="w-5 h-5 text-slate-500 shrink-0" aria-hidden="true" />
+          <span>This garage is currently closed. New service bookings and custom issue requests are unavailable until it reopens.</span>
+        </div>
+      )}
 
       {/* Section 2: Image Gallery */}
       {garage.galleryPhotos && garage.galleryPhotos.length > 0 && (
@@ -208,10 +217,16 @@ const GarageDetails = () => {
         </div>
         <button
           type="button"
-          onClick={() => setIsCustomIssueModalOpen(true)}
-          className="shrink-0 whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 transition-colors text-white text-sm font-bold py-3 px-6 rounded-xl shadow-sm"
+          disabled={isClosed}
+          title={isClosed ? 'This garage is currently closed' : ''}
+          onClick={() => !isClosed && setIsCustomIssueModalOpen(true)}
+          className={`shrink-0 whitespace-nowrap text-sm font-bold py-3 px-6 rounded-xl transition-colors ${
+            isClosed
+              ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+              : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm'
+          }`}
         >
-          Report a Vehicle Issue
+          {isClosed ? 'Garage Closed' : 'Report a Vehicle Issue'}
         </button>
       </div>
 
@@ -262,7 +277,9 @@ const GarageDetails = () => {
               <ServiceCard
                 key={service.id}
                 service={service}
-                onRequestClick={(svc) => setSelectedServiceForRequest(svc)}
+                disabled={isClosed}
+                disabledLabel="Closed"
+                onRequestClick={(svc) => !isClosed && setSelectedServiceForRequest(svc)}
               />
             ))}
           </div>
@@ -307,7 +324,7 @@ const GarageDetails = () => {
       </div>
 
       {/* Booking flows */}
-      {selectedServiceForRequest && !successBooking && (
+      {!isClosed && selectedServiceForRequest && !successBooking && (
         <BookingRequestModal
           garageId={targetGarageId}
           service={selectedServiceForRequest}
@@ -318,7 +335,7 @@ const GarageDetails = () => {
         />
       )}
 
-      {isCustomIssueModalOpen && !successBooking && (
+      {!isClosed && isCustomIssueModalOpen && !successBooking && (
         <CustomIssueModal
           garageId={targetGarageId}
           vehicles={userVehicles}

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiGet, apiPut, apiUpload, getErrorMessage } from '../utils/api';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/imageCompression';
+import { getPhotoUrl } from '../utils/imageUrl';
 import { useAuth } from '../context/authContextCore';
 import { ROLES, normalizeRole } from '../utils/roles';
 import ErrorState from '../components/common/ErrorState';
@@ -149,11 +151,16 @@ const MyProfile = () => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('photo', file);
     setUploading(true);
 
     try {
+      const preparedFile = await compressImageFile(file);
+      if (preparedFile.size > MAX_UPLOAD_BYTES) {
+        showToast(`Photo is too large (${formatFileSize(preparedFile.size)}). Maximum allowed size is ${MAX_UPLOAD_LABEL} — please resize it and upload again.`, 'error');
+        return;
+      }
+      const formData = new FormData();
+      formData.append('photo', preparedFile);
       const data = await apiUpload('/auth/me/photo', formData);
       setProfile((prev) => ({ ...prev, photoUrl: data.photoUrl }));
       setOriginal((prev) => ({ ...prev, photoUrl: data.photoUrl }));
@@ -172,11 +179,16 @@ const MyProfile = () => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const formData = new FormData();
-    formData.append('license', file);
     setUploadingLicense(true);
 
     try {
+      const preparedFile = await compressImageFile(file);
+      if (preparedFile.size > MAX_UPLOAD_BYTES) {
+        showToast(`Document is too large (${formatFileSize(preparedFile.size)}). Maximum allowed size is ${MAX_UPLOAD_LABEL} — please reduce its size and upload again.`, 'error');
+        return;
+      }
+      const formData = new FormData();
+      formData.append('license', preparedFile);
       const data = await apiUpload('/auth/me/license', formData);
       setProfile((prev) => ({ ...prev, licenseDocumentUrl: data.licenseDocumentUrl }));
       setOriginal((prev) => ({ ...prev, licenseDocumentUrl: data.licenseDocumentUrl }));
@@ -217,7 +229,7 @@ const MyProfile = () => {
                 <div className="h-16 w-16 md:h-24 md:w-24 overflow-hidden rounded-2xl md:rounded-3xl border border-white/15 bg-gradient-to-br from-teal-500 to-emerald-500 shadow-lg flex items-center justify-center">
                   {profile.photoUrl && !photoError ? (
                     <img 
-                      src={profile.photoUrl} 
+                      src={getPhotoUrl(profile.photoUrl) || profile.photoUrl} 
                       alt="Profile" 
                       className="h-full w-full object-cover" 
                       onError={() => setPhotoError(true)}
@@ -249,6 +261,9 @@ const MyProfile = () => {
                   {profile.city ? <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 md:h-4 md:w-4" /> {profile.city}</span> : null}
                   <span className="inline-flex items-center gap-1.5"><User className="h-3.5 w-3.5 md:h-4 md:w-4" /> Joined {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'Recently'}</span>
                 </div>
+                <p className="mt-2 text-[11px] font-medium text-slate-400">
+                  Profile photo max size: <span className="font-semibold text-slate-200">{MAX_UPLOAD_LABEL}</span> (JPG, PNG, WEBP, GIF, HEIC)
+                </p>
               </div>
             </div>
 
@@ -332,7 +347,7 @@ const MyProfile = () => {
                   </button>
                   {profile.licenseDocumentUrl ? (
                     <a
-                      href={profile.licenseDocumentUrl}
+                      href={getPhotoUrl(profile.licenseDocumentUrl) || profile.licenseDocumentUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 md:px-3.5 md:py-2 text-[10px] md:text-xs font-bold text-teal-700 transition hover:bg-teal-100"
@@ -342,13 +357,16 @@ const MyProfile = () => {
                     </a>
                   ) : null}
                 </div>
+                <p className="mt-2.5 text-[11px] text-slate-500">
+                  Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF)
+                </p>
                 <input
                   ref={licenseInputRef}
                   aria-label="Driving license file"
                   tabIndex={-1}
                   type="file"
 
-                  accept=".pdf,image/*"
+                  accept=".pdf,image/jpeg,image/png,image/webp,image/gif"
                   className="hidden"
                   onChange={handleLicenseUpload}
                 />

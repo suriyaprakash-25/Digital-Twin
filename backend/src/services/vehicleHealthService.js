@@ -52,6 +52,13 @@ function calculateVehicleHealth(vehicle, services) {
     behavior.push('Major repairs or accidental damage detected.');
   }
 
+  if (result.newVehicleStatus === 'grace') {
+    trustIndicators.unshift('New vehicle (within initial 3-month grace period)');
+    behavior.unshift('Newly registered vehicle — within initial 2–3 month service grace period.');
+  } else if (result.newVehicleStatus === 'overdue') {
+    behavior.unshift('No service logged after initial 3-month grace period — Vehicle IQ Score reduced gradually.');
+  }
+
   return {
     healthScore: result.healthScore,
     conditionLevel: result.conditionLevel,

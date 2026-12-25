@@ -3,6 +3,7 @@
  * guard and the notification channels into the booking service. Tests pass fakes instead.
  */
 const { notifyUser: defaultNotifyUser, recordEmailDelivery: defaultRecordEmailDelivery } = require('../notifications');
+const defaultAvailability = require('../availabilityService');
 const { createBookingService } = require('./bookingService');
 const { createBookingNotifier } = require('./bookingNotifications');
 const { createCapacityGuard } = require('./capacityGuard');
@@ -13,13 +14,14 @@ const defaultSendSms = (...args) => require('../smsService').sendSms(...args);
 
 /**
  * @param {{ repos: ReturnType<import('../../repositories').createRepositories>, notifyUser?: Function,
- *           sendEmail?: Function, sendSms?: Function, now?: () => Date, capacity?: object, notifier?: object }} deps
+ *           sendEmail?: Function, sendSms?: Function, now?: () => Date, capacity?: object, notifier?: object, availability?: object }} deps
  */
-function createBookingServices({ repos, notifyUser = defaultNotifyUser, recordEmailDelivery = defaultRecordEmailDelivery, sendEmail = defaultSendEmail, sendSms = defaultSendSms, now, capacity, notifier }) {
+function createBookingServices({ repos, notifyUser = defaultNotifyUser, recordEmailDelivery = defaultRecordEmailDelivery, sendEmail = defaultSendEmail, sendSms = defaultSendSms, now, capacity, notifier, availability = defaultAvailability }) {
   return {
     bookings: createBookingService({
       repos,
       now,
+      availability,
       capacity: capacity || createCapacityGuard({ repos, now }),
       notifier: notifier || createBookingNotifier({ repos, notifyUser, recordEmailDelivery, sendEmail, sendSms }),
     }),

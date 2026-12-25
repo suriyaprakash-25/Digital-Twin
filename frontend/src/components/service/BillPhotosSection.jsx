@@ -98,11 +98,9 @@ const BillPhotosSection = ({ billPhotos, onFileChange, onRemove, camera }) => {
             </div>
           </div>
         )}
-        {billPhotos.length > 0 && (
-          <p className="mt-2 text-[11px] text-slate-500">
-            Max image size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> per photo.
-          </p>
-        )}
+        <p className="mt-2 text-[11px] text-slate-500">
+          Max image size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> per photo (JPG, PNG, WEBP).
+        </p>
       </div>
 
       <CameraModal camera={camera} />

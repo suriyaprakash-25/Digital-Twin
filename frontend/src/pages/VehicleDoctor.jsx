@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiGet, apiUpload, getErrorMessage } from '../utils/api';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/imageCompression';
 import { Stethoscope, FileText, Camera, Loader2, ArrowRight } from 'lucide-react';
 import VehicleSelector from '../components/vehicle-doctor/VehicleSelector';
 import SymptomsChecklist from '../components/vehicle-doctor/SymptomsChecklist';
@@ -61,10 +62,29 @@ const VehicleDoctor = () => {
     );
   };
 
-  const handleImageChange = (e) => {
-    if (e.target.files) {
-      setImages(Array.from(e.target.files));
+  const handleImageChange = async (e) => {
+    const input = e.target;
+    const files = Array.from(input.files || []);
+    if (files.length === 0) {
+      setImages([]);
+      return;
     }
+    if (files.length > 5) {
+      setImages([]);
+      input.value = '';
+      setError('You can upload at most 5 images at a time.');
+      return;
+    }
+    const prepared = await Promise.all(files.map((file) => compressImageFile(file)));
+    const oversized = prepared.find((file) => file.size > MAX_UPLOAD_BYTES);
+    if (oversized) {
+      setImages([]);
+      input.value = '';
+      setError(`"${oversized.name}" is ${formatFileSize(oversized.size)}. Maximum allowed image size is ${MAX_UPLOAD_LABEL} per image — please resize it and upload again.`);
+      return;
+    }
+    setError('');
+    setImages(prepared);
   };
 
   const handleSubmit = async (e) => {
@@ -167,13 +187,13 @@ const VehicleDoctor = () => {
             <Camera className="w-5 h-5 text-teal-600" />
             <label htmlFor="doctor-images">Upload Images (Optional)</label>
           </h3>
-          <p id="doctor-images-hint" className="text-sm text-slate-500 mb-4">Have a picture of a warning light, leak, or damaged part? Upload it here. Max image size: <span className="font-semibold text-slate-700">4.5 MB</span> per image.</p>
+          <p id="doctor-images-hint" className="text-sm text-slate-500 mb-4">Have a picture of a warning light, leak, or damaged part? Upload up to 5 images (JPG, PNG, WEBP). Max image size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> per image.</p>
           <input
             id="doctor-images"
             aria-describedby="doctor-images-hint"
             type="file"
             multiple
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             onChange={handleImageChange}
             className="block w-full text-sm text-slate-500
               file:mr-4 file:py-2.5 file:px-4

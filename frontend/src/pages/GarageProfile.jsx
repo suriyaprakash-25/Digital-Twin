@@ -9,6 +9,7 @@ import GalleryManager from '../components/garage/GalleryManager';
 import GarageLocationCard from '../components/garage/GarageLocationCard';
 import ErrorState from '../components/common/ErrorState';
 import { getPhotoUrl } from '../utils/imageUrl';
+import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/imageCompression';
 import { useToast } from '../context/toastContextCore';
 import { apiGet, apiPost, apiUpload, getErrorMessage } from '../utils/api';
 
@@ -93,10 +94,15 @@ const GarageProfile = () => {
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('photo', file);
     setUploadingPhoto(true);
     try {
+      const preparedFile = await compressImageFile(file);
+      if (preparedFile.size > MAX_UPLOAD_BYTES) {
+        showToast(`Photo is too large (${formatFileSize(preparedFile.size)}). Maximum allowed size is ${MAX_UPLOAD_LABEL} — please resize it and upload again.`, 'error');
+        return;
+      }
+      const formData = new FormData();
+      formData.append('photo', preparedFile);
       const data = await apiUpload('/garages/photo', formData);
       if (data?.photoUrl) {
         setPhotoUrl(data.photoUrl);
@@ -206,6 +212,9 @@ const GarageProfile = () => {
                 <Navigation className="h-3 w-3 md:h-3.5 md:w-3.5" /> {profile.city}
               </p>
             )}
+            <p className="mt-1.5 text-[11px] font-medium text-slate-400">
+              Garage logo max size: <span className="font-semibold text-slate-200">{MAX_UPLOAD_LABEL}</span> (JPG, PNG, WEBP, GIF, HEIC)
+            </p>
           </div>
         </div>
       </div>
