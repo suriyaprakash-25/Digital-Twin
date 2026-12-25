@@ -148,10 +148,17 @@ function validateEnvironment(env = process.env) {
   if (enforceProductionReadiness && emailProvider === 'mock') {
     errors.push('EMAIL_PROVIDER=mock is not allowed when production readiness is enforced.');
   }
+  if (emailProvider === 'brevo' && isStrict) {
+    if (!env.BREVO_API_KEY || isPlaceholder(env.BREVO_API_KEY)) errors.push('A non-placeholder BREVO_API_KEY is required when EMAIL_PROVIDER=brevo.');
+    if (!env.SMTP_FROM_EMAIL && !env.SMTP_USER) errors.push('SMTP_FROM_EMAIL is required when EMAIL_PROVIDER=brevo.');
+  }
   if (emailProvider === 'smtp' && isStrict) {
-    if (!env.SMTP_HOST) errors.push('SMTP_HOST is required when EMAIL_PROVIDER=smtp.');
-    if (!env.SMTP_USER || isPlaceholder(env.SMTP_USER)) errors.push('A non-placeholder SMTP_USER is required when EMAIL_PROVIDER=smtp.');
-    if (!env.SMTP_PASS || isPlaceholder(env.SMTP_PASS)) errors.push('A non-placeholder SMTP_PASS is required when EMAIL_PROVIDER=smtp.');
+    const hasBrevo = Boolean(env.BREVO_API_KEY && !isPlaceholder(env.BREVO_API_KEY));
+    if (!hasBrevo) {
+      if (!env.SMTP_HOST) errors.push('SMTP_HOST is required when EMAIL_PROVIDER=smtp.');
+      if (!env.SMTP_USER || isPlaceholder(env.SMTP_USER)) errors.push('A non-placeholder SMTP_USER is required when EMAIL_PROVIDER=smtp.');
+      if (!env.SMTP_PASS || isPlaceholder(env.SMTP_PASS)) errors.push('A non-placeholder SMTP_PASS is required when EMAIL_PROVIDER=smtp.');
+    }
     if (!env.SMTP_FROM_EMAIL) errors.push('SMTP_FROM_EMAIL is required when EMAIL_PROVIDER=smtp.');
   }
 

@@ -41,7 +41,8 @@ function loadConfig() {
       port: Number(process.env.SMTP_PORT || 587),
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
-      fromEmail: process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER
+      fromEmail: process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER,
+      brevoApiKey: (process.env.BREVO_API_KEY || '').trim()
     },
     cashfree: {
       appId:         (process.env.CASHFREE_APP_ID     || '').trim(),

@@ -544,6 +544,45 @@ async function runTests() {
       const latestStored = storedNotifications[storedNotifications.length - 1];
       assert.strictEqual(latestStored.emailSent, false);
       assert.match(latestStored.emailError, /535-5\.7\.8/);
+
+      const brevoCalls = [];
+      const brevoProvider = new ProductionEmailProvider({
+        brevoApiKey: 'xkeysib-test-key',
+        fromEmail: 'driveportz3@gmail.com',
+        fetchFn: async (url, init) => {
+          brevoCalls.push({ url, init });
+          if (url.endsWith('/account')) return { ok: true, status: 200, json: async () => ({ email: 'driveportz3@gmail.com' }) };
+          return { ok: true, status: 201, json: async () => ({ messageId: '<brevo-123@smtp-relay.mailin.fr>' }) };
+        },
+      });
+      assert.strictEqual(await brevoProvider.verify(), true);
+      const brevoRes = await brevoProvider.sendMail({
+        to: 'user@example.com',
+        subject: 'Booking Accepted — DrivePortz',
+        text: 'Accepted',
+        html: '<p>Accepted</p>',
+      });
+      assert.strictEqual(brevoRes.success, true);
+      assert.strictEqual(brevoRes.provider, 'BrevoHttpsProvider');
+      assert.strictEqual(brevoRes.messageId, '<brevo-123@smtp-relay.mailin.fr>');
+      const sendReq = JSON.parse(brevoCalls[1].init.body);
+      assert.strictEqual(brevoCalls[1].url, 'https://api.brevo.com/v3/smtp/email');
+      assert.strictEqual(brevoCalls[1].init.headers['api-key'], 'xkeysib-test-key');
+      assert.deepStrictEqual(sendReq.sender, { name: 'DrivePortz', email: 'driveportz3@gmail.com' });
+      assert.deepStrictEqual(sendReq.to, [{ email: 'user@example.com' }]);
+
+      const brevoValidation = validateEnvironment({
+        NODE_ENV: 'production',
+        JWT_SECRET_KEY: 'a-very-strong-random-jwt-secret-key-for-ci-testing-123456',
+        MONGO_URI: 'mongodb+srv://user:pass@cluster.example.mongodb.net/driveportz',
+        FRONTEND_URL: 'https://www.driveportz.com',
+        EMAIL_PROVIDER: 'smtp',
+        BREVO_API_KEY: 'xkeysib-valid-test-key',
+        SMTP_FROM_EMAIL: 'driveportz3@gmail.com',
+        BETA_MODE: 'true',
+        PAYMENTS_ENABLED: 'false',
+      });
+      assert.strictEqual(brevoValidation.valid, true, `Brevo env validation failed: ${brevoValidation.errors.join(', ')}`);
     });
 
     await check('All booking, service completion, ownership transfer, and dispute notifications dispatch distinct emails and mark emailSent', async () => {

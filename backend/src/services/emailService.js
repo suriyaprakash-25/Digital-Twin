@@ -18,8 +18,10 @@ function getEmailProvider() {
     return currentProvider;
   }
 
-  // Use real SMTP whenever credentials are provided (e.g. Gmail SMTP)
-  if (config.smtp?.host && config.smtp?.user && config.smtp?.pass && config.smtp.user !== 'your-email@gmail.com') {
+  // Use Brevo HTTPS API (preferred on Render Free Tier) or SMTP when credentials are provided
+  const hasBrevo = Boolean(config.smtp?.brevoApiKey && !config.smtp.brevoApiKey.startsWith('placeholder_'));
+  const hasSmtp = Boolean(config.smtp?.host && config.smtp?.user && config.smtp?.pass && config.smtp.user !== 'your-email@gmail.com');
+  if (hasBrevo || hasSmtp) {
     currentProvider = new ProductionEmailProvider(config.smtp);
   } else {
     currentProvider = new MockEmailProvider();
