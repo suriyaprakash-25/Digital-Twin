@@ -346,6 +346,80 @@ async function runTests() {
     assert.strictEqual(oldUsed.healthScore, 20);
   });
 
+  await check('Newly registered vehicle shows IQ score 90 across listMyVehicles, VehicleHealth, Passport, and PDF model', async () => {
+    const { createVehicleService } = require('./src/services/vehicleService');
+    const { createPassportService } = require('./src/services/passport/passportService');
+    const calculateHealthScore = require('./src/utils/healthCalc');
+    const { DateTime } = require('luxon');
+    const currentYear = DateTime.utc().year;
+
+    const vehiclesStore = [];
+    const fakeRepos = {
+      vehicles: {
+        findByNumber: async (num) => vehiclesStore.find((v) => v.vehicleNumber === num) || null,
+        create: async (doc) => {
+          const item = { _id: '507f1f77bcf86cd799439021', ...doc };
+          vehiclesStore.push(item);
+          return { insertedId: item._id };
+        },
+        findAllActiveByOwner: async (uid) => vehiclesStore.filter((v) => v.ownerId === uid && !v.isArchived),
+        findActiveForPassport: async (id) => vehiclesStore.find((v) => String(v._id) === String(id)) || null,
+        findActiveById: async (id) => vehiclesStore.find((v) => String(v._id) === String(id)) || null,
+        saveQrCode: async () => {},
+      },
+      ownershipHistory: {
+        insertOne: async () => ({ insertedId: 'oh-1' }),
+        listForVehicle: async () => [],
+      },
+      serviceRecords: {
+        findByVehicleIds: async () => [],
+        find: async () => [],
+      },
+      insurance: {
+        listForVehicle: async () => [],
+      },
+      media: {
+        listVehicleProfilePhotos: async () => [],
+      },
+      users: {
+        findById: async () => ({ _id: 'u-new', name: 'New Owner', email: 'new@example.com' }),
+      },
+    };
+
+    const vehicleSvc = createVehicleService({
+      repos: fakeRepos,
+      storage: { persistUploadedFile: async () => null, deletePersistedFile: async () => {}, removeTemporaryFile: () => {} },
+    });
+    const added = await vehicleSvc.addVehicle(
+      { id: 'u-new', name: 'New Owner' },
+      { vehicleNumber: 'TN37NEW9090', brand: 'Hyundai', model: 'Creta', year: String(currentYear), fuelType: 'Petrol' },
+      {}
+    );
+
+    const listed = await vehicleSvc.listMyVehicles('u-new');
+    assert.strictEqual(listed.length, 1);
+    assert.strictEqual(listed[0].healthScore, 90);
+    assert.strictEqual(listed[0].conditionLevel, 'Excellent');
+
+    const passportSvc = createPassportService({
+      repos: fakeRepos,
+      isOwner: (viewer, v) => Boolean(viewer && String(viewer.id) === String(v.ownerId)),
+      generateQRCode: async () => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      calculateHealthScore,
+      frontendUrl: 'https://www.driveportz.com',
+    });
+
+    const passport = await passportSvc.getPassport({ id: 'u-new' }, added.vehicleId);
+    assert.strictEqual(passport.healthScore, 90);
+    assert.strictEqual(passport.vehicleIQ.healthScore, 90);
+    assert.strictEqual(passport.vehicleIQ.conditionLevel, 'Excellent');
+    assert.ok(passport.vehicleIQ.trustIndicators.includes('New vehicle (within initial 3-month grace period)'));
+
+    const pdfModel = await passportSvc.getPdfModel({ id: 'u-new' }, added.vehicleId);
+    assert.strictEqual(pdfModel.health.healthScore, 90);
+    assert.strictEqual(pdfModel.health.conditionLevel, 'Excellent');
+  });
+
   await check('Resale Waitlist normalizes, validates, deduplicates, and associates authenticated users', async () => {
     assert.throws(() => validateWaitlistInput({ name: 'A', email: 'bad', phone: '123' }), (e) => e.status === 400);
     const rows = [];

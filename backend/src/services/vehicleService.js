@@ -5,6 +5,7 @@ const { ObjectId } = require('mongodb');
 const { DateTime } = require('luxon');
 const { parseAnyDate, isPastDateOnly } = require('../utils/dates');
 const { removeUploadByUrl } = require('../utils/uploads');
+const calculateHealthScore = require('../utils/healthCalc');
 const persistentFileStorage = require('./persistentFileStorage');
 const { createVehicleAccessPolicy, toVehicleView, toVehicleLookupView } = require('../security/vehicleAccess');
 const { parsePagination } = require('../core/pagination');
@@ -182,41 +183,60 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
   }
 
   async function listMyVehicles(ownerUserId) {
-    const rows = await resolveRepos().vehicles.findAllActiveByOwner(ownerUserId);
-    return rows.map((v) => ({
-      id: String(v._id),
-      vehicleNumber: v.vehicleNumber,
-      brand: v.brand,
-      model: v.model,
-      variant: v.variant,
-      vehicleType: v.vehicleType,
-      year: v.manufacturingYear || v.year,
-      fuelType: v.fuelType,
-      color: v.color,
-      registrationDate: v.registrationDate,
-      registeredRTO: v.registeredRTO,
-      ownerName: v.ownerName,
-      phone: v.phone,
-      ownershipCount: v.ownershipCount,
-      purchaseDate: v.purchaseDate,
-      purchasePrice: v.purchasePrice,
-      insuranceProvider: v.insuranceProvider,
-      insuranceExpiry: v.insuranceExpiry,
-      pucExpiry: v.pucExpiry,
-      rcExpiry: v.rcExpiry,
-      roadTaxValidTill: v.roadTaxValidTill,
-      fitnessExpiry: v.fitnessExpiry,
-      chassisNumber: v.chassisNumber,
-      engineNumber: v.engineNumber,
-      currentOdometerKm: v.currentOdometerKm,
-      averageMonthlyKm: v.averageMonthlyKm,
-      ownerId: v.ownerId,
-      rcBookUrl: v.rcBookUrl,
-      insuranceDocumentUrl: v.insuranceDocumentUrl,
-      verificationStatus: v.verificationStatus || 'Pending',
-      isArchived: v.isArchived || false,
-      createdAt: v.createdAt ? new Date(v.createdAt).toISOString() : null,
-    }));
+    const r = resolveRepos();
+    const rows = await r.vehicles.findAllActiveByOwner(ownerUserId);
+    const vehicleIds = rows.map((v) => String(v._id));
+    const allServices = r.serviceRecords?.findByVehicleIds
+      ? await r.serviceRecords.findByVehicleIds(vehicleIds)
+      : [];
+    const servicesByVehicle = new Map();
+    for (const s of Array.isArray(allServices) ? allServices : []) {
+      if (s.requiresOwnerConfirmation === true) continue;
+      const vid = String(s.vehicleId || '');
+      if (!servicesByVehicle.has(vid)) servicesByVehicle.set(vid, []);
+      servicesByVehicle.get(vid).push(s);
+    }
+
+    return rows.map((v) => {
+      const vehicleServices = servicesByVehicle.get(String(v._id)) || [];
+      const health = calculateHealthScore(v, vehicleServices);
+      return {
+        id: String(v._id),
+        vehicleNumber: v.vehicleNumber,
+        brand: v.brand,
+        model: v.model,
+        variant: v.variant,
+        vehicleType: v.vehicleType,
+        year: v.manufacturingYear || v.year,
+        fuelType: v.fuelType,
+        color: v.color,
+        registrationDate: v.registrationDate,
+        registeredRTO: v.registeredRTO,
+        ownerName: v.ownerName,
+        phone: v.phone,
+        ownershipCount: v.ownershipCount,
+        purchaseDate: v.purchaseDate,
+        purchasePrice: v.purchasePrice,
+        insuranceProvider: v.insuranceProvider,
+        insuranceExpiry: v.insuranceExpiry,
+        pucExpiry: v.pucExpiry,
+        rcExpiry: v.rcExpiry,
+        roadTaxValidTill: v.roadTaxValidTill,
+        fitnessExpiry: v.fitnessExpiry,
+        chassisNumber: v.chassisNumber,
+        engineNumber: v.engineNumber,
+        currentOdometerKm: v.currentOdometerKm,
+        averageMonthlyKm: v.averageMonthlyKm,
+        ownerId: v.ownerId,
+        rcBookUrl: v.rcBookUrl,
+        insuranceDocumentUrl: v.insuranceDocumentUrl,
+        healthScore: health.healthScore,
+        conditionLevel: health.conditionLevel,
+        verificationStatus: v.verificationStatus || 'Pending',
+        isArchived: v.isArchived || false,
+        createdAt: v.createdAt ? new Date(v.createdAt).toISOString() : null,
+      };
+    });
   }
 
   async function listAllOrGarageVehicles(user, query = {}) {

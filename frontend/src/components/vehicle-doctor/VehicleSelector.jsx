@@ -51,7 +51,7 @@ const VehicleSelector = ({ vehicles, selectedVehicleId, onChange }) => {
               <Activity className="w-3 h-3 text-teal-600" /> IQ Score
             </div>
             <div className="font-bold text-teal-700">
-              {selectedVehicle.healthScore || 85} <span className="text-sm font-medium text-teal-600/70">/ 100</span>
+              {selectedVehicle.healthScore ?? '—'} <span className="text-sm font-medium text-teal-600/70">/ 100</span>
             </div>
           </div>
         </div>

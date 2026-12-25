@@ -4,6 +4,7 @@ const { loadConfig } = require('../config');
 const { getDb } = require('../db');
 const { ObjectId } = require('mongodb');
 const groqService = require('../services/groqService');
+const calculateHealthScore = require('../utils/healthCalc');
 const { createDiagnosis, getDiagnosesByUser } = require('../models/Diagnosis');
 
 const config = loadConfig();
@@ -116,9 +117,10 @@ async function analyzeSymptoms(req, res) {
       }
     }
 
+    const vehicleHealth = calculateHealthScore(vehicle, services.filter((s) => s.requiresOwnerConfirmation !== true));
     const diagnosisInput = {
       vehicleDetails: vehicle,
-      vehicleIQ: vehicle.healthScore || 85,
+      vehicleIQ: vehicleHealth.healthScore,
       symptoms: String(symptoms || '').trim(),
       selectedSymptoms: parsedSelectedSymptoms,
       lastServices: services.map((service) => ({
