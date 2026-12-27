@@ -36,7 +36,7 @@
     "test:invoice-earnings": "node test_invoice_earnings_routes_suite.js"
   },
   "dependencies": {
-    "axios": "^1.18.1",
+    "axios": "^1.23.0",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.10.0",
     "cors": "^2.8.5",
