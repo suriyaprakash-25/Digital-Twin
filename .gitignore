@@ -20,9 +20,13 @@ backend/garage-platform-cc42d-firebase-adminsdk-fbsvc-fbfa40d04a.json
 branch_structure.json
 temp_auto_push.bat
 temp_interactive_push.bat
-config.bat
 
 # Playwright output
 frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
+
+# environment files
+.env
+.env.*
+!.env.example
