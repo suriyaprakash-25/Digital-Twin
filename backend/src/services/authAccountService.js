@@ -171,22 +171,27 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
       persisted = await storage.persistUploadedFile(file, {
         folder: isPhoto ? 'driveportz/users/profile' : 'driveportz/users/licenses',
         resourceType: isPhoto ? 'image' : 'auto',
+        deliveryType: isPhoto ? 'upload' : 'authenticated',
       });
 
+      const uploadedAt = now();
       const updateFields = isPhoto
         ? {
           photoUrl: persisted.url,
           photoStorageProvider: persisted.storageProvider,
           photoStorageKey: persisted.storageKey,
           photoResourceType: persisted.resourceType || 'image',
-          updatedAt: now(),
+          updatedAt: uploadedAt,
         }
         : {
           licenseDocumentUrl: persisted.url,
           licenseStorageProvider: persisted.storageProvider,
           licenseStorageKey: persisted.storageKey,
           licenseResourceType: persisted.resourceType || 'auto',
-          updatedAt: now(),
+          licenseDeliveryType: persisted.deliveryType || 'authenticated',
+          licenseFormat: persisted.format || null,
+          licenseConsentAt: uploadedAt,
+          updatedAt: uploadedAt,
         };
 
       await r.users.updateFieldsById(user._id, updateFields);
@@ -199,6 +204,7 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
           storageProvider: isPhoto ? user.photoStorageProvider : user.licenseStorageProvider,
           storageKey: isPhoto ? user.photoStorageKey : user.licenseStorageKey,
           resourceType: (isPhoto ? user.photoResourceType : user.licenseResourceType) || 'image',
+          deliveryType: isPhoto ? 'upload' : (user.licenseDeliveryType || 'upload'),
         });
       }
 
@@ -212,6 +218,48 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
       console.error(isPhoto ? 'Profile photo upload failed:' : 'License upload failed:', e.message);
       return makeHttpResponse(500, { msg: isPhoto ? 'Error uploading photo' : 'Error uploading license' });
     }
+  }
+
+  async function getLicenseAccessUrl(userId) {
+    const user = await resolveRepos().users.findByIdRaw(new ObjectId(String(userId)));
+    if (!user) return makeHttpResponse(404, { msg: 'User not found' });
+    if (!user.licenseDocumentUrl) return makeHttpResponse(404, { msg: 'No license document uploaded' });
+    const access = storage.generateSignedAccessUrl({
+      url: user.licenseDocumentUrl,
+      storageProvider: user.licenseStorageProvider,
+      storageKey: user.licenseStorageKey,
+      resourceType: user.licenseResourceType || 'image',
+      deliveryType: user.licenseDeliveryType || 'upload',
+      format: user.licenseFormat || null,
+    });
+    if (!access?.url) return makeHttpResponse(404, { msg: 'License document unavailable' });
+    return makeHttpResponse(200, access);
+  }
+
+  async function deleteLicense(userId) {
+    const r = resolveRepos();
+    const user = await r.users.findByIdRaw(new ObjectId(String(userId)));
+    if (!user) return makeHttpResponse(404, { msg: 'User not found' });
+    if (user.licenseDocumentUrl || user.licenseStorageKey) {
+      await storage.deletePersistedFile({
+        url: user.licenseDocumentUrl,
+        storageProvider: user.licenseStorageProvider,
+        storageKey: user.licenseStorageKey,
+        resourceType: user.licenseResourceType || 'image',
+        deliveryType: user.licenseDeliveryType || 'upload',
+      });
+    }
+    await r.users.updateFieldsById(user._id, {
+      licenseDocumentUrl: null,
+      licenseStorageProvider: null,
+      licenseStorageKey: null,
+      licenseResourceType: null,
+      licenseDeliveryType: null,
+      licenseFormat: null,
+      licenseConsentAt: null,
+      updatedAt: now(),
+    });
+    return makeHttpResponse(200, { msg: 'License document permanently deleted' });
   }
 
   async function googleLogin(body = {}, res) {
@@ -413,6 +461,8 @@ function createAuthAccountService({ repos, getRepos, storage, now = () => new Da
     getMe,
     updateMe,
     uploadProfileFile,
+    getLicenseAccessUrl,
+    deleteLicense,
     googleLogin,
     forgotPassword,
     verifyOtp,

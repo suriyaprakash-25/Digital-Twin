@@ -18,12 +18,14 @@ function cleanupUploadedFiles(rcBookFile, insuranceDocumentFile) {
 }
 
 const VEHICLE_DOC_FOLDER = 'driveportz/vehicles/documents';
+const VEHICLE_DOC_KINDS = new Set(['rcBook', 'insuranceDocument']);
 
 async function persistVehicleDocument(storage, file) {
   if (!file) return null;
   return storage.persistUploadedFile(file, {
     folder: VEHICLE_DOC_FOLDER,
     resourceType: 'auto',
+    deliveryType: 'authenticated',
   });
 }
 
@@ -146,10 +148,14 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
         rcBookStorageProvider: persistedRc ? persistedRc.storageProvider : null,
         rcBookStorageKey: persistedRc ? persistedRc.storageKey : null,
         rcBookResourceType: persistedRc ? (persistedRc.resourceType || 'auto') : null,
+        rcBookDeliveryType: persistedRc ? (persistedRc.deliveryType || 'authenticated') : null,
+        rcBookFormat: persistedRc ? (persistedRc.format || null) : null,
         insuranceDocumentUrl: persistedInsurance ? persistedInsurance.url : null,
         insuranceDocumentStorageProvider: persistedInsurance ? persistedInsurance.storageProvider : null,
         insuranceDocumentStorageKey: persistedInsurance ? persistedInsurance.storageKey : null,
         insuranceDocumentResourceType: persistedInsurance ? (persistedInsurance.resourceType || 'auto') : null,
+        insuranceDocumentDeliveryType: persistedInsurance ? (persistedInsurance.deliveryType || 'authenticated') : null,
+        insuranceDocumentFormat: persistedInsurance ? (persistedInsurance.format || null) : null,
         currentOdometerKm: data.currentOdometerKm ? parseInt(data.currentOdometerKm, 10) : 0,
         averageMonthlyKm: data.averageMonthlyKm ? parseInt(data.averageMonthlyKm, 10) : 0,
         ownerId,
@@ -316,6 +322,8 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
         updateData.rcBookStorageProvider = persistedRc.storageProvider;
         updateData.rcBookStorageKey = persistedRc.storageKey;
         updateData.rcBookResourceType = persistedRc.resourceType || 'auto';
+        updateData.rcBookDeliveryType = persistedRc.deliveryType || 'authenticated';
+        updateData.rcBookFormat = persistedRc.format || null;
       }
       if (insuranceDocumentFile) {
         persistedInsurance = await persistVehicleDocument(storage, insuranceDocumentFile);
@@ -323,6 +331,8 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
         updateData.insuranceDocumentStorageProvider = persistedInsurance.storageProvider;
         updateData.insuranceDocumentStorageKey = persistedInsurance.storageKey;
         updateData.insuranceDocumentResourceType = persistedInsurance.resourceType || 'auto';
+        updateData.insuranceDocumentDeliveryType = persistedInsurance.deliveryType || 'authenticated';
+        updateData.insuranceDocumentFormat = persistedInsurance.format || null;
       }
 
       if (Object.keys(updateData).length > 0) {
@@ -336,6 +346,7 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
           storageProvider: vehicle.rcBookStorageProvider,
           storageKey: vehicle.rcBookStorageKey,
           resourceType: vehicle.rcBookResourceType || 'auto',
+          deliveryType: vehicle.rcBookDeliveryType || 'upload',
         });
       }
       if (persistedInsurance && vehicle.insuranceDocumentUrl && vehicle.insuranceDocumentUrl !== persistedInsurance.url) {
@@ -344,6 +355,7 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
           storageProvider: vehicle.insuranceDocumentStorageProvider,
           storageKey: vehicle.insuranceDocumentStorageKey,
           resourceType: vehicle.insuranceDocumentResourceType || 'auto',
+          deliveryType: vehicle.insuranceDocumentDeliveryType || 'upload',
         });
       }
     } catch (err) {
@@ -358,6 +370,58 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
     return { msg: 'Vehicle updated successfully' };
   }
 
+  async function getVehicleDocumentAccessUrl(user, vehicleId, docKind) {
+    if (!VEHICLE_DOC_KINDS.has(docKind)) throw new ValidationError('Invalid document type');
+    if (!ObjectId.isValid(vehicleId) || String(vehicleId).length !== 24) throw new ValidationError('Invalid vehicle ID');
+    const r = resolveRepos();
+    const vehicle = await r.vehicles.findActiveById(vehicleId);
+    if (!vehicle) throw new NotFoundError('Vehicle not found');
+    const isAdmin = user.role === 'ADMIN';
+    const isVehicleOwner = String(vehicle.ownerId || vehicle.userId || '') === String(user.id);
+    if (!isVehicleOwner && !isAdmin) throw new ForbiddenError('Unauthorized access to vehicle document');
+
+    const url = vehicle[`${docKind}Url`];
+    if (!url) throw new NotFoundError('Document not found');
+    const access = storage.generateSignedAccessUrl({
+      url,
+      storageProvider: vehicle[`${docKind}StorageProvider`],
+      storageKey: vehicle[`${docKind}StorageKey`],
+      resourceType: vehicle[`${docKind}ResourceType`] || 'image',
+      deliveryType: vehicle[`${docKind}DeliveryType`] || 'upload',
+      format: vehicle[`${docKind}Format`] || null,
+    });
+    if (!access?.url) throw new NotFoundError('Document unavailable');
+    return access;
+  }
+
+  async function deleteVehicleDocument(user, vehicleId, docKind) {
+    if (!VEHICLE_DOC_KINDS.has(docKind)) throw new ValidationError('Invalid document type');
+    if (!ObjectId.isValid(vehicleId) || String(vehicleId).length !== 24) throw new ValidationError('Invalid vehicle ID');
+    const r = resolveRepos();
+    const vehicle = await r.vehicles.findActiveForOwner(vehicleId, user.id);
+    if (!vehicle) throw new NotFoundError('Vehicle not found or unauthorized');
+
+    if (vehicle[`${docKind}Url`] || vehicle[`${docKind}StorageKey`]) {
+      await storage.deletePersistedFile({
+        url: vehicle[`${docKind}Url`],
+        storageProvider: vehicle[`${docKind}StorageProvider`],
+        storageKey: vehicle[`${docKind}StorageKey`],
+        resourceType: vehicle[`${docKind}ResourceType`] || 'image',
+        deliveryType: vehicle[`${docKind}DeliveryType`] || 'upload',
+      });
+    }
+
+    await r.vehicles.updateFieldsByObjectId(vehicle._id, {
+      [`${docKind}Url`]: null,
+      [`${docKind}StorageProvider`]: null,
+      [`${docKind}StorageKey`]: null,
+      [`${docKind}ResourceType`]: null,
+      [`${docKind}DeliveryType`]: null,
+      [`${docKind}Format`]: null,
+    });
+    return { msg: 'Document permanently deleted' };
+  }
+
   async function archiveVehicle(user, vehicleId) {
     if (!ObjectId.isValid(vehicleId) || String(vehicleId).length !== 24) {
       throw new Error('Invalid vehicle ID');
@@ -366,8 +430,35 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
     const vehicle = await r.vehicles.archiveForOwner(vehicleId, user.id);
     if (!vehicle) throw new NotFoundError('Vehicle not found or unauthorized');
 
+    // DPDP storage limitation: purge uploaded vehicle/government documents on archive.
+    for (const docKind of VEHICLE_DOC_KINDS) {
+      if (vehicle[`${docKind}Url`] || vehicle[`${docKind}StorageKey`]) {
+        await storage.deletePersistedFile({
+          url: vehicle[`${docKind}Url`],
+          storageProvider: vehicle[`${docKind}StorageProvider`],
+          storageKey: vehicle[`${docKind}StorageKey`],
+          resourceType: vehicle[`${docKind}ResourceType`] || 'image',
+          deliveryType: vehicle[`${docKind}DeliveryType`] || 'upload',
+        });
+      }
+    }
+
     await r.serviceRecords.archiveByVehicleId(vehicleId);
-    await r.vehicles.archiveByObjectId(new ObjectId(vehicleId));
+    await r.vehicles.updateFieldsByObjectId(new ObjectId(vehicleId), {
+      isArchived: true,
+      rcBookUrl: null,
+      rcBookStorageProvider: null,
+      rcBookStorageKey: null,
+      rcBookResourceType: null,
+      rcBookDeliveryType: null,
+      rcBookFormat: null,
+      insuranceDocumentUrl: null,
+      insuranceDocumentStorageProvider: null,
+      insuranceDocumentStorageKey: null,
+      insuranceDocumentResourceType: null,
+      insuranceDocumentDeliveryType: null,
+      insuranceDocumentFormat: null,
+    });
     return { msg: 'Vehicle archived successfully' };
   }
 
@@ -377,6 +468,8 @@ function createVehicleService({ repos, getRepos, accessPolicy, storage = persist
     listAllOrGarageVehicles,
     getVehicleDetails,
     updateVehicle,
+    getVehicleDocumentAccessUrl,
+    deleteVehicleDocument,
     archiveVehicle,
   };
 }

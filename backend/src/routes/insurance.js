@@ -27,6 +27,32 @@ router.post('/add', requireAuth, insuranceUpload.single('document'), async (req,
   }
 });
 
+router.get('/policy/:policyId/document/access', requireAuth, async (req, res) => {
+  try {
+    const access = await getService().getPolicyDocumentAccessUrl(req.user.id, req.params.policyId);
+    return res.status(200).json(access);
+  } catch (err) {
+    if (err instanceof AppError && err.expose) {
+      return res.status(err.status).json({ msg: err.message, code: err.code });
+    }
+    console.error('Error generating insurance document link:', err);
+    return res.status(500).json({ msg: 'Server error accessing document' });
+  }
+});
+
+router.delete('/policy/:policyId/document', requireAuth, async (req, res) => {
+  try {
+    const result = await getService().deletePolicyDocument(req.user.id, req.params.policyId);
+    return res.status(200).json(result);
+  } catch (err) {
+    if (err instanceof AppError && err.expose) {
+      return res.status(err.status).json({ msg: err.message, code: err.code });
+    }
+    console.error('Error deleting insurance document:', err);
+    return res.status(500).json({ msg: 'Server error deleting document' });
+  }
+});
+
 router.get('/:vehicleId', requireAuth, async (req, res) => {
   try {
     const policies = await getService().listPolicies(req.user.id, req.params.vehicleId);

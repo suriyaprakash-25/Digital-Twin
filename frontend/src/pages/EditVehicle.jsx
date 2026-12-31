@@ -252,7 +252,7 @@ const EditVehicle = () => {
                                     />
                                 </div>
                                 <p className="text-[11px] text-slate-500">
-                                    Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF, HEIC)
+                                    Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF, HEIC). Stored privately for your account only — do <strong>not</strong> upload Aadhaar cards.
                                 </p>
                             </div>
 
@@ -272,7 +272,7 @@ const EditVehicle = () => {
                                     />
                                 </div>
                                 <p className="text-[11px] text-slate-500">
-                                    Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF, HEIC)
+                                    Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF, HEIC). Protected with expiring signed access links and deleted when you remove the vehicle.
                                 </p>
                             </div>
                         </div>

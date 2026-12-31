@@ -34,10 +34,11 @@ export default function PrivacyPolicy() {
             <p>We use this information to authenticate users, manage vehicles and garages, enable bookings and service records, create invoices and payment records, provide notifications, support disputes and audit trails, and operate the Vehicle Doctor/CoPilot features.</p>
           </Section>
 
-          <Section title="3. Vehicle and document upload consent">
-            <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4">
-              <p className="font-semibold text-slate-800">Only upload documents you are authorised to provide.</p>
-              <p className="mt-2">By uploading a vehicle or identity-related document, you consent to DrivePortz storing and processing that file for the feature you requested. Avoid uploading unrelated personal information. You can contact DrivePortz to request account/data support where applicable.</p>
+          <Section title="3. Vehicle and document upload consent (DPDP Act, 2023)">
+            <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 space-y-2">
+              <p className="font-semibold text-slate-800">Only upload documents you are authorised to provide. Do not upload Aadhaar cards.</p>
+              <p>By uploading a driving licence, RC book, or insurance document, you consent to DrivePortz storing that file privately for vehicle history, ownership verification, and reminder features. New government/insurance documents are stored using authenticated private storage and served only through short-lived signed access links after verifying ownership.</p>
+              <p>DrivePortz does <strong>not</strong> collect or mandate Aadhaar numbers or Aadhaar card copies. Sensitive identifiers (such as Aadhaar/PAN) are redacted from application logs.</p>
             </div>
           </Section>
 
@@ -54,16 +55,18 @@ export default function PrivacyPolicy() {
             <p>DrivePortz applies authentication, role-based access controls, audit logging, payment signature verification, restricted production origins and persistent storage controls. No internet service can guarantee absolute security, so pilot users should use strong unique passwords and report suspicious activity promptly.</p>
           </Section>
 
-          <Section title="6. Retention and deletion">
-            <p>Records may be retained while needed to provide the service, maintain transaction/service history, investigate disputes, meet operational or legal obligations, and protect platform integrity. Test/pilot data should be removed using the controlled cleanup process after the pilot where appropriate.</p>
+          <Section title="6. Retention, deletion, and your rights">
+            <p>You may access, correct, or permanently delete uploaded driving licence, RC book, and insurance documents directly from your profile, vehicle, or insurance pages. Archiving a vehicle automatically purges its stored RC book and insurance document files from persistent storage.</p>
+            <p>Under the Digital Personal Data Protection Act, 2023 and Rules, you have the right to request a summary of your personal data, correction, erasure, consent withdrawal, and grievance redressal. Other operational records may be retained only while required for service history, dispute resolution, or legal obligations.</p>
           </Section>
 
           <Section title="7. AI outputs">
             <p>AI-generated vehicle guidance is informational support. It may be incomplete or inaccurate and must not replace inspection by a qualified mechanic, emergency responder, insurer or other professional when safety or significant cost is involved.</p>
           </Section>
 
-          <Section title="8. Changes and contact">
-            <p>If this notice changes materially, DrivePortz should publish an updated version/date and request renewed consent where required. Pilot users can use the platform support channels for privacy or data-handling questions.</p>
+          <Section title="8. Breach reporting, changes, and Grievance Officer">
+            <p>In the event of a personal data breach or cybersecurity incident, DrivePortz follows applicable Indian notification obligations (including CERT-In Directions and DPDP Rules requirements). If this notice changes materially, we will publish an updated version date.</p>
+            <p><strong>Grievance Officer / Privacy Contact:</strong> Email <a href="mailto:driveportz3@gmail.com" className="font-semibold text-teal-700 hover:underline">driveportz3@gmail.com</a> for access, correction, erasure, or data-handling requests.</p>
           </Section>
 
           <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-3">

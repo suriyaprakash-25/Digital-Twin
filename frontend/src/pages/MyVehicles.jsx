@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Car, Plus, History, Settings2, ShieldAlert, FileText, MoreVertical, Edit, Trash2, Activity, QrCode, ShieldCheck, UserPlus } from 'lucide-react';
 import { apiDelete, apiGet, getErrorMessage } from '../utils/api';
-import { getPhotoUrl } from '../utils/imageUrl';
+import { openProtectedDocument } from '../utils/protectedDocuments';
 import { useAsync } from '../hooks/useAsync';
 import { useToast } from '../context/toastContextCore';
 import ErrorState from '../components/common/ErrorState';
@@ -189,26 +189,28 @@ const MyVehicles = () => {
                                 {(vehicle.rcBookUrl || vehicle.insuranceDocumentUrl) && (
                                     <div className="mt-3 flex flex-wrap gap-1.5 md:gap-2">
                                         {vehicle.rcBookUrl && (
-                                            <a
-                                                href={getPhotoUrl(vehicle.rcBookUrl)}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
+                                            <button
+                                                type="button"
+                                                onClick={() => openProtectedDocument(`/vehicles/${vehicle.id}/documents/rcBook/access`, {
+                                                    onError: (msg) => showError(msg),
+                                                })}
                                                 className="inline-flex items-center gap-1 text-[10px] md:text-xs font-bold text-teal-600 bg-teal-50 px-2.5 py-1.5 rounded-lg border border-teal-100 hover:bg-teal-100 transition-colors"
                                             >
                                                 <FileText className="h-3.5 w-3.5" />
                                                 View RC
-                                            </a>
+                                            </button>
                                         )}
                                         {vehicle.insuranceDocumentUrl && (
-                                            <a
-                                                href={getPhotoUrl(vehicle.insuranceDocumentUrl)}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
+                                            <button
+                                                type="button"
+                                                onClick={() => openProtectedDocument(`/vehicles/${vehicle.id}/documents/insuranceDocument/access`, {
+                                                    onError: (msg) => showError(msg),
+                                                })}
                                                 className="inline-flex items-center gap-1 text-[10px] md:text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-100 hover:bg-emerald-100 transition-colors"
                                             >
                                                 <FileText className="h-3.5 w-3.5" />
                                                 Insurance
-                                            </a>
+                                            </button>
                                         )}
                                     </div>
                                 )}

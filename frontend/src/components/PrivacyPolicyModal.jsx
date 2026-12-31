@@ -108,9 +108,9 @@ const PrivacyPolicyModal = ({ isOpen, onClose }) => {
           </section>
 
           <section>
-            <h3 className="text-lg font-bold text-slate-900 mb-3">9. Contact Us</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-3">9. Government Documents & Grievance Officer</h3>
             <p className="text-slate-600 leading-relaxed">
-              If you have questions about this Privacy Policy or your personal data, please contact DrivePortz using the contact information provided on the official website.
+              DrivePortz does not collect or mandate Aadhaar cards. Driving licences, RC books, and insurance documents are stored privately and accessed only via short-lived signed links after verifying ownership, and can be deleted anytime. For privacy, correction, erasure, or grievance redressal requests under the DPDP Act, 2023, contact <a href="mailto:driveportz3@gmail.com" className="font-semibold text-teal-700 hover:underline">driveportz3@gmail.com</a>.
             </p>
           </section>
         </div>

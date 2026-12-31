@@ -52,6 +52,24 @@ router.post('/me/license', requireAuth, documentUpload.single('license'), async 
   return res.status(status).json(body);
 });
 
+router.get('/me/license/access', requireAuth, async (req, res) => {
+  try {
+    const { status, body } = await getService().getLicenseAccessUrl(req.user.id);
+    return res.status(status).json(body);
+  } catch (e) {
+    return res.status(500).json({ msg: 'Error generating license access link', error: String(e && e.message ? e.message : e) });
+  }
+});
+
+router.delete('/me/license', requireAuth, async (req, res) => {
+  try {
+    const { status, body } = await getService().deleteLicense(req.user.id);
+    return res.status(status).json(body);
+  } catch (e) {
+    return res.status(500).json({ msg: 'Error deleting license document', error: String(e && e.message ? e.message : e) });
+  }
+});
+
 router.post('/google', limiters.login, async (req, res) => {
   const { status, body } = await getService().googleLogin(req.body || {}, res);
   return res.status(status).json(body);

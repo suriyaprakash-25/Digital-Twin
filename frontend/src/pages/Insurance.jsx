@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { ShieldCheck, FileText, Upload, Calendar, ArrowLeft, Building2, Plus, AlertCircle, FileUp, ExternalLink } from 'lucide-react';
 import { apiGet, apiUpload, getErrorMessage } from '../utils/api';
 import { formatFileSize, MAX_DOCUMENT_BYTES, MAX_DOCUMENT_LABEL } from '../utils/imageCompression';
-import { getPhotoUrl } from '../utils/imageUrl';
+import { openProtectedDocument } from '../utils/protectedDocuments';
 import ErrorState from '../components/common/ErrorState';
 
 const Insurance = () => {
@@ -331,16 +331,21 @@ const Insurance = () => {
                       </div>
                     </div>
 
-                    <a
-                      href={getPhotoUrl(policy.documentUrl)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 w-full sm:w-auto"
-                    >
-                      <FileText className="h-4 w-4" />
-                      View Policy PDF
-                      <ExternalLink className="h-3 w-3 opacity-60" />
-                    </a>
+                    {policy.documentUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => openProtectedDocument(`/insurance/policy/${policy._id}/document/access`, {
+                          onError: (msg) => setStatus({ type: 'error', message: msg }),
+                        })}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shrink-0 w-full sm:w-auto"
+                      >
+                        <FileText className="h-4 w-4" />
+                        View Policy PDF
+                        <ExternalLink className="h-3 w-3 opacity-60" />
+                      </button>
+                    ) : (
+                      <span className="text-xs font-semibold text-slate-400">Document removed</span>
+                    )}
                   </div>
                 );
               })}

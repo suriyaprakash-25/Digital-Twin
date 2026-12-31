@@ -39,8 +39,10 @@ function createInsuranceService({ repos, getRepos, storage, now = () => new Date
       persistedDocument = await storage.persistUploadedFile(file, {
         folder: 'driveportz/insurance',
         resourceType: 'auto',
+        deliveryType: 'authenticated',
       });
 
+      const uploadedAt = now();
       const newInsurance = {
         vehicleId: String(vehicleId),
         ownerId: String(ownerUserId),
@@ -52,7 +54,10 @@ function createInsuranceService({ repos, getRepos, storage, now = () => new Date
         documentStorageProvider: persistedDocument.storageProvider,
         documentStorageKey: persistedDocument.storageKey,
         documentResourceType: persistedDocument.resourceType || 'auto',
-        createdAt: now(),
+        documentDeliveryType: persistedDocument.deliveryType || 'authenticated',
+        documentFormat: persistedDocument.format || null,
+        documentConsentAt: uploadedAt,
+        createdAt: uploadedAt,
       };
 
       const insertResult = await r.insurance.createPolicy(newInsurance);
@@ -68,6 +73,8 @@ function createInsuranceService({ repos, getRepos, storage, now = () => new Date
           insuranceDocumentStorageProvider: persistedDocument.storageProvider,
           insuranceDocumentStorageKey: persistedDocument.storageKey,
           insuranceDocumentResourceType: persistedDocument.resourceType || 'auto',
+          insuranceDocumentDeliveryType: persistedDocument.deliveryType || 'authenticated',
+          insuranceDocumentFormat: persistedDocument.format || null,
         });
       }
 
@@ -97,7 +104,53 @@ function createInsuranceService({ repos, getRepos, storage, now = () => new Date
     return r.insurance.listForOwnerVehicle(vehicleId, ownerUserId);
   }
 
-  return { addPolicy, listPolicies };
+  async function getPolicyDocumentAccessUrl(ownerUserId, policyId) {
+    if (!ObjectId.isValid(policyId) || String(policyId).length !== 24) {
+      throw new ValidationError('Invalid policy ID');
+    }
+    const policy = await resolveRepos().insurance.findPolicyByIdForOwner(policyId, ownerUserId);
+    if (!policy) throw new NotFoundError('Insurance policy not found or unauthorized access');
+    if (!policy.documentUrl) throw new NotFoundError('Policy document not found');
+    const access = storage.generateSignedAccessUrl({
+      url: policy.documentUrl,
+      storageProvider: policy.documentStorageProvider,
+      storageKey: policy.documentStorageKey,
+      resourceType: policy.documentResourceType || 'image',
+      deliveryType: policy.documentDeliveryType || 'upload',
+      format: policy.documentFormat || null,
+    });
+    if (!access?.url) throw new NotFoundError('Policy document unavailable');
+    return access;
+  }
+
+  async function deletePolicyDocument(ownerUserId, policyId) {
+    if (!ObjectId.isValid(policyId) || String(policyId).length !== 24) {
+      throw new ValidationError('Invalid policy ID');
+    }
+    const r = resolveRepos();
+    const policy = await r.insurance.findPolicyByIdForOwner(policyId, ownerUserId);
+    if (!policy) throw new NotFoundError('Insurance policy not found or unauthorized access');
+    if (policy.documentUrl || policy.documentStorageKey) {
+      await storage.deletePersistedFile({
+        url: policy.documentUrl,
+        storageProvider: policy.documentStorageProvider,
+        storageKey: policy.documentStorageKey,
+        resourceType: policy.documentResourceType || 'image',
+        deliveryType: policy.documentDeliveryType || 'upload',
+      });
+    }
+    await r.insurance.updatePolicyById(policyId, {
+      documentUrl: null,
+      documentStorageProvider: null,
+      documentStorageKey: null,
+      documentResourceType: null,
+      documentDeliveryType: null,
+      documentFormat: null,
+    });
+    return { msg: 'Policy document permanently deleted' };
+  }
+
+  return { addPolicy, listPolicies, getPolicyDocumentAccessUrl, deletePolicyDocument };
 }
 
 module.exports = { createInsuranceService };

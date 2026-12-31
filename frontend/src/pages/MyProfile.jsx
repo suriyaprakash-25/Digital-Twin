@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiGet, apiPut, apiUpload, getErrorMessage } from '../utils/api';
+import { apiDelete, apiGet, apiPut, apiUpload, getErrorMessage } from '../utils/api';
 import { compressImageFile, formatFileSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/imageCompression';
 import { getPhotoUrl } from '../utils/imageUrl';
+import { openProtectedDocument } from '../utils/protectedDocuments';
 import { useAuth } from '../context/authContextCore';
 import { ROLES, normalizeRole } from '../utils/roles';
 import ErrorState from '../components/common/ErrorState';
@@ -16,6 +17,7 @@ import {
   PencilLine,
   Phone,
   Shield,
+  Trash2,
   Upload,
   User,
   Wrench,
@@ -202,6 +204,22 @@ const MyProfile = () => {
     }
   };
 
+  const handleDeleteLicense = async () => {
+    if (!window.confirm('Permanently delete your driving license document from DrivePortz?')) return;
+    setUploadingLicense(true);
+    try {
+      await apiDelete('/auth/me/license');
+      setProfile((prev) => ({ ...prev, licenseDocumentUrl: null }));
+      setOriginal((prev) => ({ ...prev, licenseDocumentUrl: null }));
+      persistUser({ licenseDocumentUrl: null });
+      showToast('License document permanently deleted.', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to delete license document.'), 'error');
+    } finally {
+      setUploadingLicense(false);
+    }
+  };
+
   if (loading) {
     return (
       <div role="status" aria-label="Loading profile" className="flex items-center justify-center py-32">
@@ -346,19 +364,31 @@ const MyProfile = () => {
                     <Upload className="h-3 w-3 md:h-3.5 md:w-3.5" />
                   </button>
                   {profile.licenseDocumentUrl ? (
-                    <a
-                      href={getPhotoUrl(profile.licenseDocumentUrl) || profile.licenseDocumentUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 md:px-3.5 md:py-2 text-[10px] md:text-xs font-bold text-teal-700 transition hover:bg-teal-100"
-                    >
-                      View License
-                      <ArrowRight className="h-3 w-3 md:h-3.5 md:w-3.5" />
-                    </a>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openProtectedDocument('/auth/me/license/access', {
+                          onError: (msg) => showToast(msg, 'error'),
+                        })}
+                        className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 md:px-3.5 md:py-2 text-[10px] md:text-xs font-bold text-teal-700 transition hover:bg-teal-100"
+                      >
+                        View License
+                        <ArrowRight className="h-3 w-3 md:h-3.5 md:w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDeleteLicense}
+                        disabled={uploadingLicense}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 md:px-3.5 md:py-2 text-[10px] md:text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                      >
+                        <Trash2 className="h-3 w-3 md:h-3.5 md:w-3.5" />
+                        Remove
+                      </button>
+                    </>
                   ) : null}
                 </div>
                 <p className="mt-2.5 text-[11px] text-slate-500">
-                  Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF)
+                  Max file size: <span className="font-semibold text-slate-700">{MAX_UPLOAD_LABEL}</span> (PDF, JPG, PNG, WEBP, GIF). Stored privately with expiring access links — please do <strong>not</strong> upload Aadhaar cards. You can delete this document anytime. See our <Link to="/privacy" className="font-semibold text-teal-700 hover:underline">Privacy Notice</Link>.
                 </p>
                 <input
                   ref={licenseInputRef}

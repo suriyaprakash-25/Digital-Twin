@@ -77,26 +77,35 @@ function parseCloudinaryImageUrl(url) {
   }
 }
 
+const DEFAULT_SIGNED_URL_TTL_SECONDS = 300;
+
 /**
  * Persist a multer disk upload. In production Cloudinary is mandatory; in
  * development a local /uploads URL remains available for offline development.
+ * Sensitive citizen/vehicle documents should pass `deliveryType: 'authenticated'`.
  */
-async function persistUploadedFile(file, { folder = 'driveportz', resourceType = 'auto' } = {}) {
+async function persistUploadedFile(file, { folder = 'driveportz', resourceType = 'auto', deliveryType = 'upload' } = {}) {
   if (!file) return null;
 
   if (isCloudinaryConfigured()) {
     ensureCloudinaryConfigured();
     try {
-      const result = await cloudinary.uploader.upload(file.path, {
+      const uploadOptions = {
         folder,
-        resource_type: resourceType
-      });
+        resource_type: resourceType,
+      };
+      if (deliveryType && deliveryType !== 'upload') {
+        uploadOptions.type = deliveryType;
+      }
+      const result = await cloudinary.uploader.upload(file.path, uploadOptions);
 
       return {
         url: result.secure_url,
         storageProvider: 'cloudinary',
         storageKey: result.public_id,
         resourceType: result.resource_type || resourceType,
+        deliveryType: result.type || deliveryType || 'upload',
+        format: result.format || null,
         bytes: result.bytes || file.size || null,
         originalName: file.originalname || null,
         mimeType: file.mimetype || null
@@ -107,6 +116,7 @@ async function persistUploadedFile(file, { folder = 'driveportz', resourceType =
         httpCode: error?.http_code,
         folder,
         resourceType,
+        deliveryType,
         mimeType: file.mimetype,
       });
       throw error;
@@ -125,6 +135,8 @@ async function persistUploadedFile(file, { folder = 'driveportz', resourceType =
     storageProvider: 'local',
     storageKey: file.filename || path.basename(file.path),
     resourceType: resourceType === 'auto' ? null : resourceType,
+    deliveryType: deliveryType || 'upload',
+    format: null,
     bytes: file.size || null,
     originalName: file.originalname || null,
     mimeType: file.mimetype || null
@@ -153,7 +165,41 @@ async function persistUploadedFiles(files = [], options = {}) {
   }
 }
 
-async function deletePersistedFile({ url, storageProvider, storageKey, resourceType = 'image' } = {}) {
+/**
+ * Generates a short-lived signed download URL for authenticated Cloudinary documents.
+ * Legacy documents uploaded with public delivery fall back cleanly to their stored URL.
+ */
+function generateSignedAccessUrl({
+  url,
+  storageProvider,
+  storageKey,
+  resourceType = 'image',
+  deliveryType = 'upload',
+  format = null,
+  expiresInSeconds = DEFAULT_SIGNED_URL_TTL_SECONDS,
+} = {}) {
+  const isProtected = storageProvider === 'cloudinary'
+    && Boolean(storageKey)
+    && deliveryType === 'authenticated';
+
+  if (isProtected && isCloudinaryConfigured()) {
+    ensureCloudinaryConfigured();
+    const resolvedResourceType = resourceType === 'auto' ? 'image' : (resourceType || 'image');
+    const resolvedFormat = resolvedResourceType === 'raw' ? '' : (format || '');
+    const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const signedUrl = cloudinary.utils.private_download_url(storageKey, resolvedFormat, {
+      resource_type: resolvedResourceType,
+      type: 'authenticated',
+      expires_at: expiresAt,
+    });
+    return { url: signedUrl, expiresInSeconds, protected: true };
+  }
+
+  if (!url) return null;
+  return { url, expiresInSeconds: null, protected: false };
+}
+
+async function deletePersistedFile({ url, storageProvider, storageKey, resourceType = 'image', deliveryType = 'upload' } = {}) {
   const parsedCloudinary = !storageKey ? parseCloudinaryImageUrl(url) : null;
   const provider = storageProvider || parsedCloudinary?.storageProvider;
   const key = storageKey || parsedCloudinary?.storageKey;
@@ -162,10 +208,14 @@ async function deletePersistedFile({ url, storageProvider, storageKey, resourceT
   if (provider === 'cloudinary' && key) {
     ensureCloudinaryConfigured();
     try {
-      await cloudinary.uploader.destroy(key, {
-        resource_type: resolvedResourceType,
-        invalidate: true
-      });
+      const destroyOptions = {
+        resource_type: resolvedResourceType === 'auto' ? 'image' : resolvedResourceType,
+        invalidate: true,
+      };
+      if (deliveryType && deliveryType !== 'upload') {
+        destroyOptions.type = deliveryType;
+      }
+      await cloudinary.uploader.destroy(key, destroyOptions);
     } catch (error) {
       console.warn('Cloudinary delete failed:', error.message);
     }
@@ -178,11 +228,13 @@ async function deletePersistedFile({ url, storageProvider, storageKey, resourceT
 }
 
 module.exports = {
+  DEFAULT_SIGNED_URL_TTL_SECONDS,
   isCloudinaryConfigured,
   ensureCloudinaryConfigured,
   parseCloudinaryImageUrl,
   persistUploadedFile,
   persistUploadedFiles,
+  generateSignedAccessUrl,
   deletePersistedFile,
   removeTemporaryFile
 };
