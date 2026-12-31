@@ -66,11 +66,12 @@
       "unzipper": "^0.12.5"
     },
     "archiver-utils": {
-      "glob": "^14.0.6"
+      "glob": "^15.0.14"
     },
     "nodemon": {
-      "minimatch": "^11.0.10"
-    }
+      "minimatch": "^11.0.25"
+    },
+    "@isaacs/nonrecursive-glob-match": "^1.1.11"
   },
   "engines": {
     "node": "22.x"
