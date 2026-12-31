@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch, getErrorMessage } from '../../../utils/api';
 import { useToast } from '../../../context/toastContextCore';
+import {
+  dedupeInFlight,
+  getQueryCacheVersion,
+  readQueryCache,
+  writeQueryCache,
+} from '../../../utils/queryCache';
 
 export const isActiveBooking = (b) => b.status === 'ACCEPTED' || b.status === 'IN_PROGRESS';
+const DASHBOARD_CACHE_KEY = 'garage:dashboard';
 
 /**
  * Data + actions for the garage dashboard during Free Beta.
@@ -10,24 +17,43 @@ export const isActiveBooking = (b) => b.status === 'ACCEPTED' || b.status === 'I
  */
 export function useGarageDashboard() {
   const { showToast } = useToast();
-  const [profile, setProfile] = useState(null);
-  const [services, setServices] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = readQueryCache(DASHBOARD_CACHE_KEY)?.data || null;
+  const [profile, setProfile] = useState(initialCached?.profile ?? null);
+  const [services, setServices] = useState(initialCached?.services ?? []);
+  const [bookings, setBookings] = useState(initialCached?.bookings ?? []);
+  const [notifications, setNotifications] = useState(initialCached?.notifications ?? []);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState(null);
   const [pendingBookingId, setPendingBookingId] = useState(null);
   const [updatingCapacity, setUpdatingCapacity] = useState(false);
   const [sendingInfoRequest, setSendingInfoRequest] = useState(false);
 
-  const loadAll = useCallback(async () => {
-    const [pRes, sRes, bRes, nRes] = await Promise.allSettled([
+  const loadAll = useCallback(async ({ respectFreshness = false } = {}) => {
+    if (respectFreshness) {
+      const cached = readQueryCache(DASHBOARD_CACHE_KEY);
+      if (cached && !cached.isStale) {
+        setProfile(cached.data.profile);
+        setServices(cached.data.services);
+        setBookings(cached.data.bookings);
+        setNotifications(cached.data.notifications);
+        setLoading(false);
+        return;
+      }
+    }
+
+    const version = getQueryCacheVersion();
+    const [pRes, sRes, bRes, nRes] = await dedupeInFlight(DASHBOARD_CACHE_KEY, () => Promise.allSettled([
       apiGet('/garages/me'),
       apiGet('/garages/me/services'),
       apiGet('/bookings/garage'),
       apiGet('/notifications', { limit: 20 }),
-    ]);
+    ]));
     const value = (r, fallback) => (r.status === 'fulfilled' ? r.value : fallback);
+
+    const nextServices = value(sRes, []);
+    const nextNotifications = value(nRes, []);
+    const safeServices = Array.isArray(nextServices) ? nextServices : [];
+    const safeNotifications = Array.isArray(nextNotifications) ? nextNotifications : [];
 
     const critical = [pRes, bRes].find((r) => r.status === 'rejected');
     if (critical) {
@@ -35,20 +61,26 @@ export function useGarageDashboard() {
     } else {
       setError(null);
       const p = value(pRes, null);
-      setProfile(p?.exists ? p : null);
+      const nextProfile = p?.exists ? p : null;
       const b = value(bRes, []);
-      setBookings(Array.isArray(b) ? b : []);
+      const safeBookings = Array.isArray(b) ? b : [];
+      setProfile(nextProfile);
+      setBookings(safeBookings);
+      writeQueryCache(DASHBOARD_CACHE_KEY, {
+        profile: nextProfile,
+        services: safeServices,
+        bookings: safeBookings,
+        notifications: safeNotifications,
+      }, version);
     }
-    const s = value(sRes, []);
-    setServices(Array.isArray(s) ? s : []);
-    const n = value(nRes, []);
-    setNotifications(Array.isArray(n) ? n : []);
+    setServices(safeServices);
+    setNotifications(safeNotifications);
     setLoading(false);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve().then(() => { if (!cancelled) loadAll(); });
+    Promise.resolve().then(() => { if (!cancelled) loadAll({ respectFreshness: true }); });
     return () => { cancelled = true; };
   }, [loadAll]);
 

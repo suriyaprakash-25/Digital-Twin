@@ -107,17 +107,25 @@ router.delete('/me/services/:serviceId', ...garageOwner, handle('Error removing 
 
 // ── Public pages ─────────────────────────────────────────────────────────────
 
+const PUBLIC_CACHE_HEADER = 'public, max-age=15, stale-while-revalidate=30';
+
 // GET /api/garages/details/:garageId: public detailed garage profile (cached snapshot)
 router.get('/details/:garageId', handle('Error fetching garage details', async (req, res, { publicProfile }) => {
-  return res.status(200).json(await publicProfile.getDetails(req.params.garageId));
+  const details = await publicProfile.getDetails(req.params.garageId);
+  res.set('Cache-Control', PUBLIC_CACHE_HEADER);
+  return res.status(200).json(details);
 }));
 
 router.get('/:garageId/services', handle('Error fetching services', async (req, res, { catalog }) => {
-  return res.status(200).json(await catalog.listPublic(req.params.garageId));
+  const services = await catalog.listPublic(req.params.garageId);
+  res.set('Cache-Control', PUBLIC_CACHE_HEADER);
+  return res.status(200).json(services);
 }));
 
 router.get('/:garageId/gallery', handle('Error fetching gallery', async (req, res, { publicProfile }) => {
-  return res.status(200).json(await publicProfile.getGallery(req.params.garageId));
+  const gallery = await publicProfile.getGallery(req.params.garageId);
+  res.set('Cache-Control', PUBLIC_CACHE_HEADER);
+  return res.status(200).json(gallery);
 }));
 
 // ── Reviews ──────────────────────────────────────────────────────────────────

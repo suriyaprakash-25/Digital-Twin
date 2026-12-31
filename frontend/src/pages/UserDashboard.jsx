@@ -36,7 +36,7 @@ const UserDashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { showError } = useToast();
-  const { data, error, loading, refetch } = useAsync(loadDashboard, []);
+  const { data, error, loading, refetch } = useAsync(loadDashboard, [], { cacheKey: 'user:dashboard' });
   const { vehicles, bookings, notifications, pendingTransfers, reminders, waitlistEntries } = data || EMPTY;
   const [provideInfoBookingId, setProvideInfoBookingId] = useState(null);
   const [transferAction, setTransferAction] = useState(null); // `${id}:accept|reject` while in flight

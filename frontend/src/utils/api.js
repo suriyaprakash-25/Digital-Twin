@@ -4,6 +4,7 @@
 // exactly one place.
 import axios from 'axios';
 import { API_BASE_URL, API_ROOT_URL } from './config';
+import { clearQueryCache } from './queryCache';
 
 export { API_BASE_URL, API_ROOT_URL };
 
@@ -17,6 +18,7 @@ export const LOGOUT_ENDPOINT = '/auth/logout';
 // the access token is re-minted from it via GET /auth/session.
 
 let accessToken = null;
+let lastUserId = null;
 const authListeners = new Set();
 
 export function getAccessToken() {
@@ -26,6 +28,16 @@ export function getAccessToken() {
 /** Stores the access token in memory and notifies subscribers (AuthContext). */
 export function setAccessToken(token, user) {
   accessToken = token || null;
+  if (!accessToken) {
+    lastUserId = null;
+    clearQueryCache();
+  } else {
+    const nextUserId = user?.id || user?._id ? String(user.id || user._id) : null;
+    if (nextUserId) {
+      if (lastUserId && lastUserId !== nextUserId) clearQueryCache();
+      lastUserId = nextUserId;
+    }
+  }
   authListeners.forEach((listener) => listener({ token: accessToken, user }));
 }
 
@@ -193,21 +205,25 @@ export async function apiGet(endpoint, params = {}, config = {}) {
 
 export async function apiPost(endpoint, body = {}, config = {}) {
   const response = await apiClient.post(endpoint, body, config);
+  clearQueryCache();
   return response.data;
 }
 
 export async function apiPut(endpoint, body = {}, config = {}) {
   const response = await apiClient.put(endpoint, body, config);
+  clearQueryCache();
   return response.data;
 }
 
 export async function apiPatch(endpoint, body = {}, config = {}) {
   const response = await apiClient.patch(endpoint, body, config);
+  clearQueryCache();
   return response.data;
 }
 
 export async function apiDelete(endpoint, config = {}) {
   const response = await apiClient.delete(endpoint, config);
+  clearQueryCache();
   return response.data;
 }
 
@@ -223,6 +239,7 @@ export async function apiUpload(endpoint, formData, { method = 'post', onUploadP
     data: formData,
     onUploadProgress,
   });
+  clearQueryCache();
   return response.data;
 }
 

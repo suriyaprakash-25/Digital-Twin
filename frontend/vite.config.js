@@ -1,9 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
 
 // Vendor groups split out of the entry chunk (all but react/router/motion load lazily). Each entry lists package-name prefixes
 // matched against the module path below node_modules.

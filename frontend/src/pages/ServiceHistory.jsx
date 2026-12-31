@@ -35,10 +35,15 @@ const ServiceHistory = () => {
     const [selectedReceiptId, setSelectedReceiptId] = useState(null);
 
     const { data, error, loading, refetch, setData } = useAsync(async () => {
-        const vehicle = await apiGet(`/vehicles/${vehicleId}`);
-        const services = await apiGet(`/services/${vehicleId}`);
+        const [vehicle, services] = await Promise.all([
+            apiGet(`/vehicles/${vehicleId}`),
+            apiGet(`/services/${vehicleId}`),
+        ]);
         return { vehicle, services: Array.isArray(services) ? services : [] };
-    }, [vehicleId], { initialData: EMPTY_HISTORY });
+    }, [vehicleId], {
+        initialData: EMPTY_HISTORY,
+        cacheKey: vehicleId ? `service-history:${vehicleId}` : null,
+    });
 
     const { vehicle, services } = data || EMPTY_HISTORY;
     const setServices = (updater) => setData((prev) => ({ ...(prev || EMPTY_HISTORY), services: updater((prev || EMPTY_HISTORY).services) }));

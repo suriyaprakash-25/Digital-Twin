@@ -14,10 +14,13 @@ const getService = () => createMarketplaceService({
   availability: availabilityService,
 });
 
+const PUBLIC_CACHE_HEADER = 'public, max-age=15, stale-while-revalidate=30';
+
 router.get('/', async (req, res) => {
   try {
     const { payload, pagination } = await getService().listGarages(req.query || {});
     setPaginationHeaders(res, pagination);
+    res.set('Cache-Control', PUBLIC_CACHE_HEADER);
     return res.status(200).json(payload);
   } catch (err) {
     return res.status(500).json({ msg: 'Error loading marketplace', error: String(err && err.message ? err.message : err) });
@@ -27,6 +30,7 @@ router.get('/', async (req, res) => {
 router.get('/garages/:garageId', async (req, res) => {
   try {
     const result = await getService().getGarageDetails(req.params.garageId);
+    res.set('Cache-Control', PUBLIC_CACHE_HEADER);
     return res.status(200).json(result);
   } catch (err) {
     if (err instanceof AppError && err.expose) {

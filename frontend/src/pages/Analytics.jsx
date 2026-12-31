@@ -38,7 +38,8 @@ const Analytics = () => {
 
     const { data, error, loading, refetch } = useAsync(
         () => (isGarage ? apiGet('/analytics/garage', { days: dateRange }) : apiGet('/analytics')),
-        [dateRange, isGarage]
+        [dateRange, isGarage],
+        { cacheKey: isGarage ? `analytics:garage:${dateRange}` : 'analytics:owner' }
     );
 
     if (loading) {

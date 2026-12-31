@@ -267,7 +267,7 @@ async function runAllContractTests() {
 
   console.log('\n--- TEST SUITE 8: Production URL & Security Safety Check ---');
   await it('Verifies centralized production configuration routes to Render domain without localhost fallback', async () => {
-    const prodUrl = 'https://driveportz.onrender.com';
+    const prodUrl = 'https://driveportz-sg.onrender.com';
     assert.strictEqual(prodUrl.startsWith('https://'), true);
     assert(!prodUrl.includes('localhost'));
   })();

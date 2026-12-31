@@ -1,5 +1,5 @@
 const frontendUrl = String(process.env.FRONTEND_URL || 'https://www.driveportz.com').replace(/\/$/, '');
-const backendUrl = String(process.env.BACKEND_URL || 'https://driveportz.onrender.com').replace(/\/$/, '');
+const backendUrl = String(process.env.BACKEND_URL || 'https://driveportz-sg.onrender.com').replace(/\/$/, '');
 
 const failures = [];
 const results = [];

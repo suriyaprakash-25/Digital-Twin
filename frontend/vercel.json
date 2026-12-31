@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://driveportz.onrender.com/api/:path*"
+      "destination": "https://driveportz-sg.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",

@@ -6,6 +6,8 @@ let lastError;
 
 const LOCAL_FALLBACK_URI = 'mongodb://127.0.0.1:27017';
 const DEFAULT_POOL_SIZE = 20;
+const DEFAULT_MIN_POOL_SIZE = 2;
+const DEFAULT_MAX_IDLE_TIME_MS = 60000;
 const SERVER_SELECTION_TIMEOUT_MS = 15000;
 const SOCKET_TIMEOUT_MS = 45000;
 
@@ -23,12 +25,18 @@ function redactUri(uri) {
 }
 
 function clientOptions(config) {
+  const maxPoolSize = Number(config.mongoMaxPoolSize || process.env.MONGO_MAX_POOL_SIZE || DEFAULT_POOL_SIZE);
+  const rawMinPoolSize = Number(config.mongoMinPoolSize || process.env.MONGO_MIN_POOL_SIZE || DEFAULT_MIN_POOL_SIZE);
+  const minPoolSize = Math.max(0, Math.min(rawMinPoolSize, maxPoolSize));
+  const maxIdleTimeMS = Number(config.mongoMaxIdleTimeMs || process.env.MONGO_MAX_IDLE_TIME_MS || DEFAULT_MAX_IDLE_TIME_MS);
   return {
     serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
     socketTimeoutMS: SOCKET_TIMEOUT_MS,
     retryWrites: true,
     retryReads: true,
-    maxPoolSize: Number(config.mongoMaxPoolSize || process.env.MONGO_MAX_POOL_SIZE || DEFAULT_POOL_SIZE),
+    maxPoolSize,
+    minPoolSize,
+    maxIdleTimeMS,
     // Read scaling: on a replica set, reads may be served by secondaries when explicitly configured
     // (e.g. MONGO_READ_PREFERENCE=secondaryPreferred). Money-moving code paths always read the
     // primary because they use findOneAndUpdate/transactions, which are primary-only.

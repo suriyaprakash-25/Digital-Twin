@@ -11,7 +11,7 @@ on:
       backend_url:
         description: Production backend origin
         required: true
-        default: https://driveportz.onrender.com
+        default: https://driveportz-sg.onrender.com
         type: string
 
 permissions:

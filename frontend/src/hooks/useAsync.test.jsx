@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useAsync } from './useAsync';
+import { clearQueryCache } from '../utils/queryCache';
 
 function deferred() {
   let resolve;
@@ -96,5 +97,52 @@ describe('useAsync', () => {
     await Promise.resolve();
     expect(loader).not.toHaveBeenCalled();
     expect(result.current.loading).toBe(false);
+  });
+
+  describe('SWR cacheKey support', () => {
+    beforeEach(() => {
+      clearQueryCache();
+    });
+
+    it('serves fresh cached data immediately without re-fetching on remount', async () => {
+      const loader = vi.fn().mockResolvedValue({ count: 3 });
+      const first = renderHook(() => useAsync(loader, [], { cacheKey: 'swr:fresh', staleTimeMs: 60_000 }));
+      await waitFor(() => expect(first.result.current.data).toEqual({ count: 3 }));
+      first.unmount();
+
+      const second = renderHook(() => useAsync(loader, [], { cacheKey: 'swr:fresh', staleTimeMs: 60_000 }));
+      expect(second.result.current.loading).toBe(false);
+      expect(second.result.current.data).toEqual({ count: 3 });
+      await Promise.resolve();
+      expect(loader).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders stale cached data immediately and refreshes silently in background', async () => {
+      const refresh = deferred();
+      const loader = vi.fn().mockResolvedValueOnce('old').mockReturnValueOnce(refresh.promise);
+      const first = renderHook(() => useAsync(loader, [], { cacheKey: 'swr:stale', staleTimeMs: 0 }));
+      await waitFor(() => expect(first.result.current.data).toBe('old'));
+      first.unmount();
+
+      const second = renderHook(() => useAsync(loader, [], { cacheKey: 'swr:stale', staleTimeMs: 0 }));
+      expect(second.result.current.loading).toBe(false);
+      expect(second.result.current.data).toBe('old');
+      expect(second.result.current.refreshing).toBe(true);
+
+      await act(async () => { refresh.resolve('new'); });
+      await waitFor(() => expect(second.result.current.data).toBe('new'));
+      expect(second.result.current.refreshing).toBe(false);
+      expect(loader).toHaveBeenCalledTimes(2);
+    });
+
+    it('bypasses cache freshness on explicit refetch', async () => {
+      const loader = vi.fn().mockResolvedValueOnce('v1').mockResolvedValueOnce('v2');
+      const { result } = renderHook(() => useAsync(loader, [], { cacheKey: 'swr:refetch', staleTimeMs: 60_000 }));
+      await waitFor(() => expect(result.current.data).toBe('v1'));
+
+      await act(async () => { await result.current.refetch(); });
+      expect(result.current.data).toBe('v2');
+      expect(loader).toHaveBeenCalledTimes(2);
+    });
   });
 });

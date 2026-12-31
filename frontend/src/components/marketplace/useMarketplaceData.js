@@ -39,7 +39,9 @@ export const isGarageBookable = (g) => g.currentStatus !== 'CLOSED' && slotsLeft
  * nothing is selected yet or the selected vehicle disappeared.
  */
 export function useMarketplaceData() {
-  const { data, error, loading, refreshing, refetch } = useAsync(loadMarketplace, []);
+  const { data, error, loading, refreshing, refetch } = useAsync(loadMarketplace, [], {
+    cacheKey: 'marketplace:data',
+  });
   const [chosenVehicleId, setSelectedVehicleId] = useState('');
 
   useEffect(() => {

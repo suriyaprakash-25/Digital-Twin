@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CreditCard,
@@ -31,29 +31,27 @@ import PaymentDetailsModal from '../components/payment/PaymentDetailsModal';
 import RefundModal from '../components/payment/RefundModal';
 import ErrorState from '../components/common/ErrorState';
 import { RevenueSummaryCards, RevenueTrends } from '../components/garage/GarageRevenuePanels';
-import { apiGet, getErrorMessage } from '../utils/api';
+import { apiGet } from '../utils/api';
+import { useAsync } from '../hooks/useAsync';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
+const DEFAULT_REVENUE_SUMMARY = {
+  totalRevenue: 0,
+  paidInvoices: 0,
+  pendingPayments: 0,
+  todayRevenue: 0,
+  monthRevenue: 0,
+  refundedAmount: 0,
+  failedPayments: 0,
+  totalServicesLogged: 0
+};
+const EMPTY_INVOICES = { invoices: [], totalPages: 1 };
+
 const GaragePayments = () => {
-  const [invoices, setInvoices] = useState([]);
-  const [revenueSummary, setRevenueSummary] = useState({
-    totalRevenue: 0,
-    paidInvoices: 0,
-    pendingPayments: 0,
-    todayRevenue: 0,
-    monthRevenue: 0,
-    refundedAmount: 0,
-    failedPayments: 0,
-    totalServicesLogged: 0
-  });
-  const [analyticsData, setAnalyticsData] = useState([]);
   const [analyticsPeriod, setAnalyticsPeriod] = useState('7days');
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [error, setError] = useState(null);
   const debouncedSearch = useDebouncedValue(search, 400);
 
   // Modal States
@@ -63,40 +61,56 @@ const GaragePayments = () => {
   const [selectedPaymentForRefund, setSelectedPaymentForRefund] = useState(null);
   const [billingService, setBillingService] = useState(null);
 
+  const invoicesQuery = useAsync(async () => {
+    const invRes = await apiGet('/garage/invoices/garage/all', {
+      page,
+      limit: 15,
+      search: debouncedSearch,
+      status: statusFilter,
+    });
+    return invRes?.success
+      ? { invoices: invRes.invoices || [], totalPages: invRes.totalPages || 1 }
+      : EMPTY_INVOICES;
+  }, [page, debouncedSearch, statusFilter], {
+    initialData: EMPTY_INVOICES,
+    cacheKey: `garage:invoices:${page}:${debouncedSearch}:${statusFilter}`,
+  });
+
+  const revenueQuery = useAsync(async () => {
+    const revRes = await apiGet('/garage/invoices/garage/revenue/summary');
+    return revRes?.success ? revRes.summary : DEFAULT_REVENUE_SUMMARY;
+  }, [], {
+    initialData: DEFAULT_REVENUE_SUMMARY,
+    cacheKey: 'garage:revenue:summary',
+  });
+
+  const analyticsQuery = useAsync(async () => {
+    const anaRes = await apiGet('/garage/invoices/garage/payments/analytics', { period: analyticsPeriod });
+    return anaRes?.success ? anaRes.trends || [] : [];
+  }, [analyticsPeriod], {
+    initialData: [],
+    cacheKey: `garage:analytics:${analyticsPeriod}`,
+  });
+
+  const { refetch: refetchInvoices } = invoicesQuery;
+  const { refetch: refetchRevenue } = revenueQuery;
+  const { refetch: refetchAnalytics } = analyticsQuery;
+
+  const invoices = invoicesQuery.data?.invoices || [];
+  const totalPages = invoicesQuery.data?.totalPages || 1;
+  const revenueSummary = revenueQuery.data || DEFAULT_REVENUE_SUMMARY;
+  const analyticsData = analyticsQuery.data || [];
+  const loading = invoicesQuery.loading;
+  const isRefreshing = invoicesQuery.loading || invoicesQuery.refreshing || revenueQuery.refreshing || analyticsQuery.refreshing;
+  const error = invoicesQuery.error || revenueQuery.error || analyticsQuery.error;
+
   const fetchInvoicesAndRevenue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [invRes, revRes, anaRes] = await Promise.allSettled([
-        apiGet('/garage/invoices/garage/all', { page, limit: 15, search: debouncedSearch, status: statusFilter }),
-        apiGet('/garage/invoices/garage/revenue/summary'),
-        apiGet('/garage/invoices/garage/payments/analytics', { period: analyticsPeriod })
-      ]);
-
-      if (invRes.status === 'fulfilled' && invRes.value?.success) {
-        setInvoices(invRes.value.invoices || []);
-        setTotalPages(invRes.value.totalPages || 1);
-      }
-
-      if (revRes.status === 'fulfilled' && revRes.value?.success) {
-        setRevenueSummary(revRes.value.summary);
-      }
-
-      if (anaRes.status === 'fulfilled' && anaRes.value?.success) {
-        setAnalyticsData(anaRes.value.trends || []);
-      }
-
-      const failed = [invRes, revRes, anaRes].find((r) => r.status === 'rejected');
-      setError(failed ? getErrorMessage(failed.reason, 'Some payment data could not be loaded') : null);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, debouncedSearch, statusFilter, analyticsPeriod]);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => { if (!cancelled) fetchInvoicesAndRevenue(); });
-    return () => { cancelled = true; };
-  }, [fetchInvoicesAndRevenue]);
+    await Promise.all([
+      refetchInvoices(),
+      refetchRevenue(),
+      refetchAnalytics(),
+    ]);
+  }, [refetchInvoices, refetchRevenue, refetchAnalytics]);
 
 
   return (
@@ -121,10 +135,10 @@ const GaragePayments = () => {
         <button
           type="button"
           onClick={fetchInvoicesAndRevenue}
-          disabled={loading}
+          disabled={isRefreshing}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors shadow-2xs self-start md:self-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>

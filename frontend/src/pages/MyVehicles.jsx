@@ -12,7 +12,10 @@ const MyVehicles = () => {
     const navigate = useNavigate();
     const { showError } = useToast();
 
-    const { data, error, loading, refetch } = useAsync(() => apiGet('/vehicles/myvehicles'), [], { initialData: [] });
+    const { data, error, loading, refetch } = useAsync(() => apiGet('/vehicles/myvehicles'), [], {
+        initialData: [],
+        cacheKey: 'vehicles:mine',
+    });
     const vehicles = Array.isArray(data) ? data : [];
 
     const handleDelete = async (id) => {

@@ -26,7 +26,9 @@ const PaymentHistory = () => {
   const { data, error, loading, refetch } = useAsync(async () => {
     const res = await apiGet('/payments/history', { status: statusFilter, search: submittedSearch });
     return res?.success ? res.payments || [] : [];
-  }, [statusFilter, submittedSearch]);
+  }, [statusFilter, submittedSearch], {
+    cacheKey: `payments:history:${statusFilter}:${submittedSearch}`,
+  });
 
   const payments = data || [];
 
